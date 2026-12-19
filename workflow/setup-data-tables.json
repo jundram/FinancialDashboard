@@ -1,0 +1,329 @@
+{
+  "name": "Financial Performance Dashboard (setup)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Run once\nPut your own address in **First manager**, then execute. Creates the tables the live workflow needs. Existing tables are kept.",
+        "width": 1440,
+        "height": 400,
+        "color": 3
+      },
+      "id": "6d3a0b18-e32e-4cfb-8e01-4e51e85b8377",
+      "name": "Note: Run once",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "2bbb785d-e7a5-429f-8caa-b73da461d6b6",
+      "name": "Run setup",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "fpd_users",
+        "columns": {
+          "column": [
+            {
+              "name": "email",
+              "type": "string"
+            },
+            {
+              "name": "name",
+              "type": "string"
+            },
+            {
+              "name": "role",
+              "type": "string"
+            },
+            {
+              "name": "active",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "id": "27083910-0478-403e-84a9-54081f441f6f",
+      "name": "Create fpd_users",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "fpd_auth",
+        "columns": {
+          "column": [
+            {
+              "name": "kind",
+              "type": "string"
+            },
+            {
+              "name": "email",
+              "type": "string"
+            },
+            {
+              "name": "secretHash",
+              "type": "string"
+            },
+            {
+              "name": "role",
+              "type": "string"
+            },
+            {
+              "name": "expiresAt",
+              "type": "number"
+            },
+            {
+              "name": "attempts",
+              "type": "number"
+            },
+            {
+              "name": "used",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "id": "5e34cf62-ec8c-4cbd-8a1f-166edfbd87af",
+      "name": "Create fpd_auth",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        460,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "fpd_audit",
+        "columns": {
+          "column": [
+            {
+              "name": "email",
+              "type": "string"
+            },
+            {
+              "name": "action",
+              "type": "string"
+            },
+            {
+              "name": "detail",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "id": "556cb0f3-6ba3-4b8b-827d-44af8e34a27e",
+      "name": "Create fpd_audit",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "caa5dcd0-dea3-42b7-8841-f7c30d4f9d20",
+              "name": "email",
+              "type": "string",
+              "value": "manager@example.com"
+            },
+            {
+              "id": "a74835a7-7cdc-4795-8de7-2c7136a7b583",
+              "name": "name",
+              "type": "string",
+              "value": "First manager"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7aa57d1b-83d7-4e41-81c8-8b93c2705355",
+      "name": "First manager",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "fpd_users"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "email",
+              "condition": "eq",
+              "keyValue": "={{ $json.email.trim().toLowerCase() }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email": "={{ $json.email.trim().toLowerCase() }}",
+            "name": "={{ $json.name }}",
+            "role": "manager",
+            "active": true
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "role",
+              "displayName": "role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "active",
+              "displayName": "active",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "30a216a4-2458-4555-856f-c0dc9d982332",
+      "name": "Add first manager",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Run setup": {
+      "main": [
+        [
+          {
+            "node": "Create fpd_users",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create fpd_users": {
+      "main": [
+        [
+          {
+            "node": "Create fpd_auth",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create fpd_auth": {
+      "main": [
+        [
+          {
+            "node": "Create fpd_audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create fpd_audit": {
+      "main": [
+        [
+          {
+            "node": "First manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First manager": {
+      "main": [
+        [
+          {
+            "node": "Add first manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false
+  },
+  "active": false,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

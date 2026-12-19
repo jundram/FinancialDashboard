@@ -1,0 +1,75 @@
+# Test cases
+
+Last run: 19 December 2026, Node.js 24, n8n 2.50.16 on Windows 11. All automated tests passed.
+
+## How to run
+
+```
+npm test
+npm install --no-save n8n@2.50.16
+npm run test:e2e
+npm run test:e2e -- --slow
+```
+
+`--slow` adds E10 and E11 and takes about three minutes. The end-to-end run needs Node.js 22.13 or later. It creates its own temporary n8n and never touches an existing one.
+
+## Unit tests
+
+They run the same source files that are built into the workflow.
+
+| ID | Checks | Result |
+|---|---|---|
+| T01 | Calculated profit equals the Xero-format report in 24 months, accrual and cash | Pass |
+| T02 | Tracking options add up to the organisation total | Pass |
+| T03 | A failed month marks the extract incomplete and is not counted as zero | Pass |
+| T04 | Own-account transfers are removed, and balances still roll forward | Pass |
+| T05 | An organisation without tracking works | Pass |
+| T06 | Two active categories are offered, archived ones are not | Pass |
+| T07 | Ageing groups, duplicates, future invoices and foreign currency | Pass |
+| T08 | Financial year to date and the same months last year | Pass |
+| T09 | Expense shares add to 100%, net credits left out | Pass |
+| T10 | Unknown actions and malformed values are rejected | Pass |
+| T11 | Codes go to active users only, same reply for everyone | Pass |
+| T12 | At most three codes in 15 minutes | Pass |
+| T13 | Wrong, expired, used and over-tried codes are refused | Pass |
+| T14 | Sessions expire, and viewers cannot refresh or request commentary | Pass |
+| T15 | Cache reuse, refresh spacing, and previous figures after a failed refresh | Pass |
+| T16 | 24 complete months, chosen category, cash basis | Pass |
+| T17 | Every connection and node reference exists | Pass |
+| T18 | No credential IDs, tokens or real addresses. Xero is the only source and is only read | Pass |
+
+## End-to-end checks
+
+The published workflows are imported into an empty n8n. Local stand-ins replace Xero and the mail server; only the Xero address, settings and credentials differ from the published file.
+
+| ID | Checks | Result |
+|---|---|---|
+| E01 | All workflows import, including the unmodified live file | Pass |
+| E02 | Setup creates the tables and first manager | Pass |
+| E03 | The demo runs without credentials | Pass |
+| E04 | No data without signing in, and Xero is not called | Pass |
+| E05 | Only a registered address receives a code | Pass |
+| E06 | Wrong code refused, right code works once | Pass |
+| E07 | Full extraction: 43 calls, at most 3 at once, all read-only, profit agrees in 24 of 24 months | Pass |
+| E08 | Stored extract reused, early refresh does not call Xero | Pass |
+| E09 | Commentary refused while switched off | Pass |
+| E10 | Xero answers 429: previous figures shown with a notice | Pass |
+| E11 | Sign-ins, extracts and a failed email appear in the audit table | Pass |
+
+## Checked by hand in Chrome
+
+| ID | Checks | Result |
+|---|---|---|
+| M01 | Views, periods, basis and tracking options update the page, with no console errors | Pass |
+| M02 | With two tracking categories a switch appears | Pass |
+| M03 | Phone width (390 px): no sideways scrolling | Pass |
+| M04 | CSV export matches the monthly table | Pass |
+
+## Not tested
+
+| Item | What to do |
+|---|---|
+| A real Xero organisation and Xero's OAuth sign-in | Connect the Xero demo company. Compare one month with Xero's own Profit and Loss, and current cash with the Balance Sheet |
+| Writing AI commentary | Switch it on with your own credential and check every figure it mentions |
+| A real mail provider | Sign in once and check that the code does not go to spam |
+| Docker, n8n Cloud and other browsers | Import the demo workflow first |

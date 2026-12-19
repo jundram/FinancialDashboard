@@ -1,0 +1,26 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*credentials*.json
+
+# Private exports: never commit real workflows or data
+private/
+exports/
+*.local.json
+*.xlsx
+*.csv
+
+# Tools
+node_modules/
+.n8n/
+*.sqlite
+*.log
+
+# System
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
