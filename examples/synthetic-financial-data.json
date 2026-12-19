@@ -231,6 +231,7 @@
           "Code": "200",
           "Name": "Sales",
           "Type": "REVENUE",
+          "SystemAccount": "",
           "Status": "ACTIVE"
         },
         {
@@ -238,6 +239,7 @@
           "Code": "270",
           "Name": "Interest Income",
           "Type": "OTHERINCOME",
+          "SystemAccount": "",
           "Status": "ACTIVE"
         },
         {
@@ -245,6 +247,7 @@
           "Code": "310",
           "Name": "Cost of Services",
           "Type": "DIRECTCOSTS",
+          "SystemAccount": "",
           "Status": "ACTIVE"
         },
         {
@@ -252,6 +255,7 @@
           "Code": "320",
           "Name": "Hosting and Licences",
           "Type": "DIRECTCOSTS",
+          "SystemAccount": "",
           "Status": "ACTIVE"
         },
         {
@@ -259,6 +263,7 @@
           "Code": "400",
           "Name": "Advertising",
           "Type": "EXPENSE",
+          "SystemAccount": "",
           "Status": "ACTIVE"
         },
         {
@@ -266,6 +271,7 @@
           "Code": "412",
           "Name": "Professional Fees",
           "Type": "EXPENSE",
+          "SystemAccount": "",
           "Status": "ACTIVE"
         },
         {
@@ -273,6 +279,7 @@
           "Code": "416",
           "Name": "Depreciation",
           "Type": "DEPRECIATN",
+          "SystemAccount": "",
           "Status": "ACTIVE"
         },
         {
@@ -280,6 +287,7 @@
           "Code": "469",
           "Name": "Rent",
           "Type": "OVERHEADS",
+          "SystemAccount": "",
           "Status": "ACTIVE"
         },
         {
@@ -287,6 +295,7 @@
           "Code": "477",
           "Name": "Wages and Salaries",
           "Type": "EXPENSE",
+          "SystemAccount": "",
           "Status": "ACTIVE"
         },
         {
@@ -294,6 +303,7 @@
           "Code": "485",
           "Name": "Software",
           "Type": "EXPENSE",
+          "SystemAccount": "",
           "Status": "ACTIVE"
         },
         {
@@ -301,6 +311,23 @@
           "Code": "493",
           "Name": "Travel",
           "Type": "EXPENSE",
+          "SystemAccount": "",
+          "Status": "ACTIVE"
+        },
+        {
+          "AccountID": "00000000-0000-4000-8000-000000000610",
+          "Code": "610",
+          "Name": "Accounts Receivable",
+          "Type": "CURRENT",
+          "SystemAccount": "DEBTORS",
+          "Status": "ACTIVE"
+        },
+        {
+          "AccountID": "00000000-0000-4000-8000-000000000800",
+          "Code": "800",
+          "Name": "Accounts Payable",
+          "Type": "CURRLIAB",
+          "SystemAccount": "CREDITORS",
           "Status": "ACTIVE"
         }
       ]
@@ -11773,10 +11800,16 @@
                   "RowType": "Row",
                   "Cells": [
                     {
-                      "Value": "Accounts Receivable"
+                      "Value": "Accounts Receivable",
+                      "Attributes": [
+                        {
+                          "Id": "account",
+                          "Value": "00000000-0000-4000-8000-000000000610"
+                        }
+                      ]
                     },
                     {
-                      "Value": "497163.99"
+                      "Value": "440776.17"
                     }
                   ]
                 }
@@ -11793,7 +11826,7 @@
                       "Value": "Total Assets"
                     },
                     {
-                      "Value": "2215737.10"
+                      "Value": "2159349.28"
                     }
                   ]
                 }
@@ -11807,10 +11840,16 @@
                   "RowType": "Row",
                   "Cells": [
                     {
-                      "Value": "Accounts Payable"
+                      "Value": "Accounts Payable",
+                      "Attributes": [
+                        {
+                          "Id": "account",
+                          "Value": "00000000-0000-4000-8000-000000000800"
+                        }
+                      ]
                     },
                     {
-                      "Value": "142950.74"
+                      "Value": "120289.30"
                     }
                   ]
                 }
@@ -11827,7 +11866,7 @@
                       "Value": "Total Liabilities"
                     },
                     {
-                      "Value": "382950.74"
+                      "Value": "360289.30"
                     }
                   ]
                 }
@@ -11844,7 +11883,7 @@
                       "Value": "Net Assets"
                     },
                     {
-                      "Value": "1832786.36"
+                      "Value": "1799059.98"
                     }
                   ]
                 }

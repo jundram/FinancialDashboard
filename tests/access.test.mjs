@@ -6,7 +6,7 @@ const request = (body) => runNode('read-request', { items: [{ body }] })[0];
 const codeRow = (extra) => ({ id: 1, kind: 'code', secretHash: 'good', role: 'viewer', attempts: 0, used: false, expiresAt: now + 1000, createdAt: new Date(now).toISOString(), ...extra });
 const check = (row, hash = 'good') => runNode('check-code', { items: [row], nodes: { 'Read request': [{ code: '123456', email: 'a@example.com', now }], 'Hash submitted code': [{ hash }] } })[0];
 const prepare = (user, recent = [{}]) => runNode('prepare-login-code', { items: [{ random: 'abcdef0123456789abcdef0123456789' }], nodes: { 'Read request': [{ email: 'a@example.com', now }], 'Find user': [user], 'Recent codes': recent } })[0];
-const session = (row, req = {}, settings = {}) => runNode('check-session', { items: [row], nodes: { 'Read request': [{ now, action: 'data', basis: 'accrual', categoryId: '', refresh: true, ...req }], Settings: [settings] } })[0];
+const session = (row, req = {}, settings = {}, user = { id: 1, email: 'a@example.com', active: true, role: row.role }) => runNode('check-session', { items: [user], nodes: { 'Find session': [{ email: 'a@example.com', ...row }], 'Read request': [{ now, action: 'data', basis: 'accrual', categoryId: '', refresh: true, ...req }], Settings: [settings] } })[0];
 
 test('T10 unknown actions and malformed values are rejected', () => {
   assert.equal(request({ action: 'drop' }).route, 'invalid');
@@ -90,4 +90,12 @@ test('T21 a temporary failure in a smaller report is kept as partial, and perman
   const down = collect({ statusCode: 503, body: {} }); assert.equal(down.temporary, 1); assert.match(down.responses.bankSummary[0].error, /503/);
   assert.equal(down.responses.organisation.from, 'organisation');
   assert.equal(collect({ statusCode: 403, body: { Detail: 'No scope' } }).temporary, 0); assert.equal(collect(ok()).temporary, 0); assert.equal(collect({ error: 'connection lost' }).temporary, 1);
+});
+test('T26 the current role counts, and a deactivated or removed user is signed out at once', () => {
+  const manager = { id: 1, expiresAt: now + 1000, role: 'manager' }; const user = { id: 1, email: 'A@example.com', active: true };
+  assert.equal(session(manager, {}, {}, { ...user, role: 'viewer' }).refresh, false);
+  assert.equal(session({ ...manager, role: 'viewer' }, {}, {}, { ...user, role: 'manager' }).refresh, true);
+  assert.equal(session(manager, {}, {}, { ...user, role: 'manager', active: false }).status, 401);
+  assert.equal(session(manager, {}, {}, {}).status, 401);
+  assert.equal(session(manager, {}, {}, { ...user, email: 'b@example.com', role: 'manager' }).status, 401);
 });

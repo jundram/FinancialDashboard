@@ -27,7 +27,8 @@ const ACCOUNTS = [
   ['310', 'Cost of Services', 'DIRECTCOSTS'], ['320', 'Hosting and Licences', 'DIRECTCOSTS'],
   ['400', 'Advertising', 'EXPENSE'], ['412', 'Professional Fees', 'EXPENSE'], ['416', 'Depreciation', 'DEPRECIATN'],
   ['469', 'Rent', 'OVERHEADS'], ['477', 'Wages and Salaries', 'EXPENSE'], ['485', 'Software', 'EXPENSE'], ['493', 'Travel', 'EXPENSE'],
-].map(([Code, Name, Type]) => ({ AccountID: accountId(Code), Code, Name, Type, Status: 'ACTIVE' }));
+  ['610', 'Accounts Receivable', 'CURRENT', 'DEBTORS'], ['800', 'Accounts Payable', 'CURRLIAB', 'CREDITORS'],
+].map(([Code, Name, Type, SystemAccount = '']) => ({ AccountID: accountId(Code), Code, Name, Type, SystemAccount, Status: 'ACTIVE' }));
 
 // Amount per month, option and account. Column 4 is "Unassigned": shared overheads with no tracking option.
 const START = [148000, 96000, 52000, 61000];
@@ -115,19 +116,19 @@ const invoices = documents(['Example Client A', 'Example Client B', 'Example Cli
 const bills = documents(['Example Supplier A', 'Example Supplier B', 'Example Supplier C', 'Example Supplier D', 'Example Supplier E'], 'ACCPAY', [26, 12, 3, -10, -37], 8200);
 
 const balanceSheet = (columns) => {
-  const rowsOf = (label, key) => ({ RowType: 'Row', Cells: [{ Value: label }, ...columns.map((c) => ({ Value: text(c[key]) }))] });
+  const rowsOf = (label, key, code) => ({ RowType: 'Row', Cells: [code ? { Value: label, Attributes: [{ Id: 'account', Value: accountId(code) }] } : { Value: label }, ...columns.map((c) => ({ Value: text(c[key]) }))] });
   columns.forEach((c) => { c.assets = c.bank + c.ar + c.fixed; c.liabilities = c.ap + c.loan; c.net = c.assets - c.liabilities; });
   return { Status: 'OK', Reports: [{ ReportID: 'BalanceSheet', Rows: [
     { RowType: 'Header', Cells: [{ Value: '' }, ...columns.map((c) => ({ Value: c.label }))] },
     { RowType: 'Section', Title: 'Bank', Rows: [rowsOf('Total Bank', 'bank')] },
-    { RowType: 'Section', Title: 'Current Assets', Rows: [rowsOf('Accounts Receivable', 'ar')] },
+    { RowType: 'Section', Title: 'Current Assets', Rows: [rowsOf('Accounts Receivable', 'ar', '610')] },
     { RowType: 'Section', Title: '', Rows: [rowsOf('Total Assets', 'assets')] },
-    { RowType: 'Section', Title: 'Current Liabilities', Rows: [rowsOf('Accounts Payable', 'ap')] },
+    { RowType: 'Section', Title: 'Current Liabilities', Rows: [rowsOf('Accounts Payable', 'ap', '800')] },
     { RowType: 'Section', Title: '', Rows: [rowsOf('Total Liabilities', 'liabilities')] },
     { RowType: 'Section', Title: '', Rows: [rowsOf('Net Assets', 'net')] },
   ] }] };
 };
-const owed = (list) => sum(list.map((d) => d.AmountDue));
+const owed = (list) => sum(list.filter((d) => d.DateString.slice(0, 10) <= today).map((d) => d.AmountDue));
 const balanceSheetToday = balanceSheet([{ label: today, bank: closings[11] + 16240.5, ar: owed(invoices), ap: owed(bills), fixed: 186000, loan: 240000 }]);
 
 return [{ json: { responses: {

@@ -6,7 +6,7 @@
 
 | File | Nodes | Purpose |
 |---|---|---|
-| `financial-performance-dashboard.json` | 61, plus 9 notes | The live workflow |
+| `financial-performance-dashboard.json` | 62, plus 9 notes | The live workflow |
 | `demo-workflow.json` | 8, plus 1 note | Synthetic data, no credentials |
 | `setup-data-tables.json` | 6, plus 1 note | Creates the tables and first user. Run once |
 
@@ -35,7 +35,7 @@ The demo is a separate workflow so that people can try it before connecting anyt
 
 | Node | Purpose |
 |---|---|
-| `Find session`, `Check session` | Confirm the session and role on every request |
+| `Find session`, `Find session user`, `Check session` | Confirm on every request that the session is valid and the user is still active, and use their current role |
 | `Route by permission` | Data, commentary or refusal |
 | `Check cache` | Reads Xero if there is no extract, if it is older than `cacheHours` or partial, or if a manager asks. Never within 90 seconds of the last extract, or before Xero's `Retry-After` has passed |
 
@@ -49,11 +49,11 @@ The demo is a separate workflow so that people can try it before connecting anyt
 | `Plan extraction` | – | Lists 24 complete months and the chosen category |
 | `Xero: profit and loss` | 24 | One per month, with a column per tracking option |
 | `Xero: chart of accounts` | 1 | Account types |
-| `Xero: balance sheet` | 1 | Current bank total |
+| `Xero: balance sheet` | 1 | Current bank total, and the receivables and payables balances for the checks |
 | `Plan bank periods` | – | The latest 12 of those months |
 | `Xero: bank summary` | 12 | Opening, received, spent and closing |
 | `Xero: bank transfers` | 1 | To remove transfers between own accounts |
-| `Xero: open invoices`, `Xero: open bills` | 1 each or more | Up to 1,000 documents a page |
+| `Xero: open invoices`, `Xero: open bills` | 1 each or more | Up to 1,000 documents a page and ten pages. Reaching that limit gives a warning |
 
 **7. Transform, check and serve.** `Stop: rate limited` replaces the first two steps when Xero answered 429. `Collect responses` gathers everything, `Build dataset` calculates and checks, `Store extract` keeps complete extracts only, `Audit: Xero extract` records the result, and `Serve data` returns the newest good figures.
 

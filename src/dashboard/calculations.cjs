@@ -43,6 +43,23 @@ const Calc = (() => {
     return { slices: slices.map((s) => ({ ...s, share: total ? s.amount / total : 0 })), credits: list.filter((e) => e.amount < 0) };
   }
   const change = (now, before) => (before ? (now - before) / Math.abs(before) : null);
-  return { selectMonths, aggregate, expenseAccounts, expenseShares, change };
+  // How the figures compare with Xero's own totals. Nothing is hidden: a check that could not run says so.
+  function checks(data) {
+    const result = (key, tested, differs) => {
+      const off = tested.filter(differs);
+      return { key, tested: tested.length, off, status: !tested.length ? 'unknown' : off.length ? 'differs' : 'agrees' };
+    };
+    const apart = (v) => Math.abs(v || 0) > 0.05;
+    const list = [
+      result('profit', data.checks.filter((c) => c.netDifference != null), (c) => apart(c.netDifference) || apart(c.grossDifference)),
+      result('cash', data.cash.months.filter((c) => c.difference != null), (c) => apart(c.difference) || apart(c.openingGap)),
+      // Converted currencies are rounded per document, so one unit of tolerance.
+      result('receivables', [data.receivables].filter((a) => a.difference != null), (a) => Math.abs(a.difference) > 1),
+      result('payables', [data.payables].filter((a) => a.difference != null), (a) => Math.abs(a.difference) > 1),
+    ];
+    if (data.meta.category) list.splice(1, 0, result('tracking', data.checks.filter((c) => c.trackingDifference != null), (c) => apart(c.trackingDifference)));
+    return list;
+  }
+  return { selectMonths, aggregate, expenseAccounts, expenseShares, change, checks };
 })();
 if (typeof module !== 'undefined') module.exports = Calc;

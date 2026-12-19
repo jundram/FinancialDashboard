@@ -45,9 +45,9 @@ Base address: `https://api.xero.com/api.xro/2.0/`. Every call sends the `xero-te
 |---|---|---|
 | `Organisation` | Name, currency, year end | |
 | `TrackingCategories` | Active categories | |
-| `Accounts` | Account types | |
+| `Accounts` | Account types, and which accounts are receivables and payables | |
 | `Reports/ProfitAndLoss` | Monthly results | `fromDate`, `toDate`, `trackingCategoryID`, `paymentsOnly` for cash basis, `standardLayout` |
-| `Reports/BalanceSheet` | Current bank total | `date`, `standardLayout` |
+| `Reports/BalanceSheet` | Current bank total, receivables and payables | `date`, `standardLayout` |
 | `Reports/BankSummary` | Monthly cash | `fromDate`, `toDate` |
 | `BankTransfers` | Own-account transfers | `where` on date |
 | `Invoices` | Open invoices and bills | `where` on type, `Statuses=AUTHORISED`, `summaryOnly`, paging |
@@ -82,7 +82,7 @@ Xero allows two active categories, and four including archived ones. See [catego
 | Xero limit | Value | How the workflow stays inside it |
 |---|---|---|
 | Calls at once, per organisation | 5 | Three at a time |
-| Calls per minute, per organisation | 60 | About 43 per extract, refreshes at least 90 seconds apart |
+| Calls per minute, per organisation | 60 | About 43 per extract, one more for each extra 1,000 open invoices or bills, refreshes at least 90 seconds apart |
 | Calls per day, per organisation | 1,000 or 5,000, depending on the app's plan | Extracts are reused for four hours |
 | Calls per minute, per app | 10,000 | Not reached |
 

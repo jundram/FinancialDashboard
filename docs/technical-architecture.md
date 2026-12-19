@@ -40,7 +40,19 @@ If an account is missing from the chart, the report section title is used. An ac
 | Days overdue | Today − due date, grouped as not yet due, 1–30, 31–60, 61–90, over 90 |
 | Foreign currency documents | Amount due ÷ the exchange rate stored on the document |
 
-Gross and net profit are compared with Xero's own rows for every month. The page reports any difference.
+## Checks
+
+The line below the cards shows how many checks agree. Opening it lists them all. [`calculations.cjs`](../src/dashboard/calculations.cjs) decides the result.
+
+| Check | Compared with | Allowed difference |
+|---|---|---|
+| Profit | Gross and net profit in Xero's Profit and Loss, 24 months | 0.05 |
+| Tracking options | Xero's total for every account, 24 months. Only with a tracking category | 0.05 in total per month |
+| Cash | Opening + in − out = closing in the Bank Summary, and each month opens where the last one closed, 12 months | 0.05 |
+| Receivables | Accounts receivable in the Balance Sheet | 1.00 |
+| Payables | Accounts payable in the Balance Sheet | 1.00 |
+
+A difference in receivables or payables is not always an error. The Balance Sheet includes unapplied credit notes and overpayments, and revalues foreign currency, but the list of open invoices does not. Xero marks the two accounts itself (`SystemAccount`), so renaming them does not matter. A check that could not run is shown as not checked.
 
 ## Category selection
 

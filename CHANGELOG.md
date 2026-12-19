@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0 (2026-12-19)
+
+### Added
+- The page checks tracking options, cash, receivables and payables against Xero's own totals, as well as profit, and lists the results
+- A warning when more than 10,000 open invoices or bills exist, instead of a total that is silently too low
+- Tests for more than 1,000 open invoices, and for figures that were changed on purpose
+
+### Fixed
+- A changed role or a deactivated user now takes effect on the next request. Before, an open session kept working for up to 24 hours.
+- A Bank Summary with an extra column, such as currency gains, no longer gives a wrong closing balance.
+
 ## 1.1.0 (2026-12-19)
 
 ### Fixed

@@ -116,16 +116,18 @@ function liveWorkflow() {
   w.link('Code on file?', 'Respond: code rejected', 1);
   w.link('Code correct?', 'Respond: code rejected', 1);
 
-  w.note('5. Permission and cache', 'Every data call is checked again here. Xero is read only when the stored extract is old or a manager asks.', [940, 580], 1560, 420, 6);
-  hmac('Hash request token', [1220, 760], '={{ $json.token }}');
-  t.find('Find session', [1440, 760], 'fpd_auth', { kind: 'session', secretHash: from('Hash request token', 'hash') });
+  w.note('5. Permission and cache', 'The session and the user are checked on every data call, so removing access works at once. Xero is read only when the stored extract is old or a manager asks.', [940, 580], 1560, 420, 6);
+  hmac('Hash request token', [1000, 760], '={{ $json.token }}');
+  t.find('Find session', [1220, 760], 'fpd_auth', { kind: 'session', secretHash: from('Hash request token', 'hash') });
+  t.find('Find session user', [1440, 760], 'fpd_users', { email: "={{ $json.email || 'none' }}" });
+  Object.assign(w.node('Find session user'), { executeOnce: true });
   w.code('Check session', [1660, 760], 'check-session');
   w.route('Route by permission', [1880, 760], ['data', 'commentary']);
   w.code('Check cache', [2100, 700], 'check-cache');
   w.when('Read from Xero?', [2320, 700], '$json.extract');
   w.respond('Send response', [5200, 900], '$json.body', '$json.status');
   w.link('Route by action', 'Hash request token', 2);
-  w.chain('Hash request token', 'Find session', 'Check session', 'Route by permission', 'Check cache', 'Read from Xero?');
+  w.chain('Hash request token', 'Find session', 'Find session user', 'Check session', 'Route by permission', 'Check cache', 'Read from Xero?');
   w.link('Route by permission', 'Send response', 2);
 
   w.note('6. Xero data retrieval (read only, OAuth 2.0)', 'Xero is the only financial data source. Three calls at a time. If Xero answers 429, the remaining calls are skipped and its Retry-After is respected. Other failed calls become a warning, not a crash.', [2540, 580], 1800, 660, 7);
@@ -162,7 +164,7 @@ function liveWorkflow() {
   w.chain('Plan extraction', 'Xero: profit and loss', 'Limit hit in reports?');
   w.chain('Xero: chart of accounts', 'Xero: balance sheet', 'Plan bank periods', 'Xero: bank summary', 'Xero: bank transfers', 'Xero: open invoices', 'Xero: open bills', 'Collect responses');
 
-  w.note('7. Transform, check and serve', 'Classifies accounts by Xero type, compares the result with Xero\'s own profit, and stores complete extracts only.', [4380, 580], 1040, 660, 4);
+  w.note('7. Transform, check and serve', 'Classifies accounts by Xero type, compares profit, tracking, cash, receivables and payables with Xero\'s own figures, and stores complete extracts only.', [4380, 580], 1040, 660, 4);
   w.code('Collect responses', [4440, 1020], 'collect-responses', { executeOnce: true });
   w.code('Build dataset', [4660, 1020], 'build-dataset');
   w.code('Store extract', [4880, 1020], 'store-extract');

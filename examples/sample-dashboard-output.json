@@ -5498,84 +5498,120 @@
           "opening": 778000,
           "received": 380399.91,
           "spent": 355758.14,
-          "closing": 802641.77
+          "other": 0,
+          "closing": 802641.77,
+          "difference": 0,
+          "openingGap": null
         },
         {
           "key": "2026-01",
           "opening": 802641.77,
           "received": 356751.92,
           "spent": 353379.3,
-          "closing": 806014.39
+          "other": 0,
+          "closing": 806014.39,
+          "difference": 0,
+          "openingGap": 0
         },
         {
           "key": "2026-02",
           "opening": 806014.39,
           "received": 406102.78,
           "spent": 368551.63,
-          "closing": 843565.54
+          "other": 0,
+          "closing": 843565.54,
+          "difference": 0,
+          "openingGap": 0
         },
         {
           "key": "2026-03",
           "opening": 843565.54,
           "received": 406808.52,
           "spent": 355193.17,
-          "closing": 895180.89
+          "other": 0,
+          "closing": 895180.89,
+          "difference": 0,
+          "openingGap": 0
         },
         {
           "key": "2026-04",
           "opening": 895180.89,
           "received": 439264.01,
           "spent": 358951.29,
-          "closing": 975493.61
+          "other": 0,
+          "closing": 975493.61,
+          "difference": 0,
+          "openingGap": 0
         },
         {
           "key": "2026-05",
           "opening": 975493.61,
           "received": 456363.27,
           "spent": 377774.78,
-          "closing": 1054082.1
+          "other": 0,
+          "closing": 1054082.1,
+          "difference": 0,
+          "openingGap": 0
         },
         {
           "key": "2026-06",
           "opening": 1054082.1,
           "received": 481798.54,
           "spent": 389469.96,
-          "closing": 1146410.68
+          "other": 0,
+          "closing": 1146410.68,
+          "difference": 0,
+          "openingGap": 0
         },
         {
           "key": "2026-07",
           "opening": 1146410.68,
           "received": 424737.48,
           "spent": 371349.75,
-          "closing": 1199798.41
+          "other": 0,
+          "closing": 1199798.41,
+          "difference": 0,
+          "openingGap": 0
         },
         {
           "key": "2026-08",
           "opening": 1199798.41,
           "received": 442623.71,
           "spent": 374955.03,
-          "closing": 1267467.09
+          "other": 0,
+          "closing": 1267467.09,
+          "difference": 0,
+          "openingGap": 0
         },
         {
           "key": "2026-09",
           "opening": 1267467.09,
           "received": 450273.92,
           "spent": 384442.86,
-          "closing": 1333298.15
+          "other": 0,
+          "closing": 1333298.15,
+          "difference": 0,
+          "openingGap": 0
         },
         {
           "key": "2026-10",
           "opening": 1333298.15,
           "received": 468096.18,
           "spent": 375793,
-          "closing": 1425601.33
+          "other": 0,
+          "closing": 1425601.33,
+          "difference": 0,
+          "openingGap": 0
         },
         {
           "key": "2026-11",
           "opening": 1425601.33,
           "received": 488293.69,
           "spent": 397562.41,
-          "closing": 1516332.61
+          "other": 0,
+          "closing": 1516332.61,
+          "difference": 0,
+          "openingGap": 0
         }
       ]
     },
@@ -5620,7 +5656,9 @@
           "total": 35164.91,
           "overdue": 35164.91
         }
-      ]
+      ],
+      "ledger": 440776.17,
+      "difference": 0
     },
     "payables": {
       "total": 120289.3,
@@ -5658,128 +5696,154 @@
           "total": 15455.31,
           "overdue": 0
         }
-      ]
+      ],
+      "ledger": 120289.3,
+      "difference": 0
     },
     "checks": [
       {
         "period": "2024-12",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2025-01",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2025-02",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2025-03",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2025-04",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2025-05",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2025-06",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2025-07",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2025-08",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2025-09",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2025-10",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2025-11",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2025-12",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2026-01",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2026-02",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2026-03",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2026-04",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2026-05",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2026-06",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2026-07",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2026-08",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2026-09",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2026-10",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       },
       {
         "period": "2026-11",
         "grossDifference": 0,
-        "netDifference": 0
+        "netDifference": 0,
+        "trackingDifference": 0
       }
     ],
     "warnings": []

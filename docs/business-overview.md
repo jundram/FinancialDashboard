@@ -13,7 +13,7 @@ Accounting software holds the figures managers need, but answering a simple ques
 
 ## Solution
 
-An n8n workflow reads Xero, calculates the figures, checks them against Xero's own profit and serves a dashboard. The steps are shown in the [business process flow](../diagrams/business-process-flow.png).
+An n8n workflow reads Xero, calculates the figures, checks them against Xero's own totals and serves a dashboard. The steps are shown in the [business process flow](../diagrams/business-process-flow.png).
 
 | View | Question it answers |
 |---|---|
@@ -45,7 +45,8 @@ No benefit has been measured for this project, so none is claimed. An organisati
 - 24 complete months of profit and loss and 12 of cash. The current month is left out because it is incomplete.
 - Receivables, payables and cash are for the whole organisation. Tracking options do not filter them.
 - Customer and supplier tables show the six largest balances.
-- Open invoices and bills exclude unapplied credit notes, prepayments and overpayments, so totals can differ from Xero's aged reports.
+- Open invoices and bills exclude unapplied credit notes, prepayments and overpayments, so totals can differ from Xero's aged reports. The page shows any difference from the Balance Sheet.
+- At most 10,000 open invoices and 10,000 open bills are read. The page warns when that limit is reached.
 
 ## Future improvements
 

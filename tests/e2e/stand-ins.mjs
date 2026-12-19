@@ -4,9 +4,13 @@ import { createServer as createTcpServer } from 'node:net';
 import { runNode } from '../../scripts/run-node.mjs';
 
 export async function startXero(port) {
-  const state = { calls: [], refreshed: 0, failReport: false, openNow: 0, mostAtOnce: 0 };
+  const state = { calls: [], refreshed: 0, failReport: false, manyInvoices: false, openNow: 0, mostAtOnce: 0 };
   const today = new Date().toISOString().slice(0, 10);
   const feeds = Object.fromEntries(['accrual', 'cash'].map((basis) => [basis, runNode('load-synthetic-data', { items: [{ today, params: { basis } }] })[0].responses]));
+  // 2,350 small invoices on three pages, and a Balance Sheet that includes them.
+  const many = Array.from({ length: 2350 }, (_, i) => ({ ...feeds.cash.openInvoices[0].Invoices[0], InvoiceID: 'many-' + i, DateString: '2026-01-05T00:00:00', DueDateString: '2026-02-04T00:00:00', AmountDue: 10.1 }));
+  const manySheet = structuredClone(feeds.cash.balanceSheetToday);
+  manySheet.Reports[0].Rows.flatMap((s) => s.Rows || []).find((r) => r.Cells[0].Value === 'Accounts Receivable').Cells[1].Value = '23735.00';
   const server = createServer(async (request, response) => {
     state.mostAtOnce = Math.max(state.mostAtOnce, ++state.openNow);
     if (request.url === '/token') { state.openNow--; state.refreshed += 1; response.writeHead(200, { 'Content-Type': 'application/json' }); return response.end(JSON.stringify({ access_token: 'test-access-token', refresh_token: 'test-refresh-token', token_type: 'Bearer', expires_in: 1800 })); }
@@ -23,6 +27,8 @@ export async function startXero(port) {
       return reply(200, feed.profitAndLoss[feed.periods.findIndex((p) => p.key === month)]);
     }
     if (path === 'Reports/BankSummary') return reply(200, feed.bankSummary[feed.bankPeriods.findIndex((p) => p.key === month)]);
+    if (state.manyInvoices && path === 'Reports/BalanceSheet') return reply(200, manySheet);
+    if (state.manyInvoices && path === 'Invoices' && q.get('where') === 'Type=="ACCREC"') { const size = Number(q.get('pageSize')); const page = Number(q.get('page')); return reply(200, { Invoices: many.slice((page - 1) * size, page * size) }); }
     const fixed = { Organisation: feed.organisation, TrackingCategories: feed.trackingCategories, Accounts: feed.accounts, 'Reports/BalanceSheet': feed.balanceSheetToday, BankTransfers: feed.bankTransfers };
     if (path in fixed) return reply(200, fixed[path]);
     if (path === 'Invoices') return reply(200, q.get('where') === 'Type=="ACCREC"' ? feed.openInvoices[0] : feed.openBills[0]);

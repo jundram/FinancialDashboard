@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/jundram/FinancialDashboard/actions/workflows/tests.yml/badge.svg)](https://github.com/jundram/FinancialDashboard/actions/workflows/tests.yml)
 
-**Managers often wait for someone to export reports from the accounting system and join them in a spreadsheet.** This project replaces that with one self-service dashboard. n8n reads Xero, calculates the figures, checks them against Xero's own profit, and shows them to people who sign in with an emailed code.
+**Managers often wait for someone to export reports from the accounting system and join them in a spreadsheet.** This project replaces that with one self-service dashboard. n8n reads Xero, calculates the figures, checks them against Xero's own totals, and shows them to people who sign in with an emailed code.
 
 ![Tour of the dashboard with synthetic data](screenshots/demo-tour.gif)
 
@@ -14,7 +14,7 @@
 
 - **Eight views, choose one or more:** overview, revenue, expenses, profitability, cash flow, receivables, payables and monthly performance.
 - **Adapts to each organisation's Xero tracking categories**, whether it has none, one or two. No account codes are configured.
-- **Checks itself.** Calculated profit is compared with Xero's own profit for each of 24 months, and the result is shown on the page.
+- **Checks itself.** Profit, tracking options, cash, receivables and payables are compared with Xero's own totals, and the results are shown on the page.
 - **Fails safely.** If Xero is unavailable, the last complete figures stay on screen with a notice. Missing months are never shown as zero.
 - **Is secure by design.** Emailed codes, two roles, hashed secrets, an audit log and read-only access to Xero.
 
@@ -23,11 +23,12 @@
 | Problem | Solution |
 |---|---|
 | Xero allows 60 calls a minute, and one extract needs 43 | Three calls at a time, extracts reused for four hours, and Xero's `Retry-After` respected. The page counts down and loads by itself |
-| A wrong number is worse than no number | Incomplete extracts never replace good ones, and every month is reconciled with Xero's own total |
+| A wrong number is worse than no number | Incomplete extracts never replace good ones, and five checks compare the figures with Xero's own totals |
 | Guessing a 6-digit code by sending many requests at once | Each attempt is claimed in the database first, so simultaneous guesses cannot share one |
+| Removing someone's access has to work immediately | The user is looked up on every request, so a changed role or a deactivated user takes effect at once |
 | Workflow JSON is hard to review | The workflows are generated from readable source files, and the same code runs in the tests |
 
-It uses n8n 2.x, the Xero Accounting API with OAuth 2.0, JavaScript and Chart.js. 21 unit tests and 15 end-to-end checks run on GitHub for every change.
+It uses n8n 2.x, the Xero Accounting API with OAuth 2.0, JavaScript and Chart.js. 26 unit tests and 17 end-to-end checks run on GitHub for every change.
 
 **Not yet done:** it has not been run against a real Xero organisation. The end-to-end tests use a local stand-in for Xero. See [what is and is not tested](tests/test-cases.md).
 
@@ -38,10 +39,10 @@ It uses n8n 2.x, the Xero Accounting API with OAuth 2.0, JavaScript and Chart.js
 1. A user signs in with a 6-digit emailed code.
 2. n8n checks the session and role, then looks for a stored extract less than four hours old.
 3. If there is none, n8n reads the reports, accounts, invoices and bills from Xero.
-4. The data is grouped by Xero account type, calculated, and compared with Xero's own profit.
+4. The data is grouped by Xero account type, calculated, and compared with Xero's own totals.
 5. The dashboard shows the figures. Changing view, period or tracking option is instant.
 
-The live workflow has 61 nodes in nine labelled sections, explained in the [workflow documentation](docs/workflow-documentation.md). This is a full extraction in n8n, using the test stand-in for Xero:
+The live workflow has 62 nodes in nine labelled sections, explained in the [workflow documentation](docs/workflow-documentation.md). This is a full extraction in n8n, using the test stand-in for Xero:
 
 ![Workflow execution](screenshots/workflow-execution.png)
 

@@ -19,7 +19,7 @@ const save = (name, w, h, title, sub, body) => writeFileSync(`${root}diagrams/${
   lanes.forEach((l, i) => { b += `<rect x="40" y="${y(i)}" width="1520" height="150" rx="14" fill="${i % 2 ? '#f8fafc' : '#eef7f5'}" stroke="#d5e6e3"/>` + text(62, y(i) + 80, l, 17, 700, '#065f46', 'start'); });
   const s = (lane, x, w, t, lines, c) => box(x, y(lane) + 30, w, 90, t, lines, c);
   b += s(0, 200, 170, 'Open dashboard', ['in a browser'], 'blue') + s(2, 200, 170, 'Email a code', ['to registered users'], 'violet') + s(0, 430, 170, 'Enter code', ['valid 10 minutes'], 'blue');
-  b += s(2, 660, 190, 'Stored figures', ['recent enough?'], 'amber') + s(3, 660, 190, 'Return reports', ['read only'], 'green') + s(2, 925, 200, 'Calculate and check', ['against Xero profit'], 'violet');
+  b += s(2, 660, 190, 'Stored figures', ['recent enough?'], 'amber') + s(3, 660, 190, 'Return reports', ['read only'], 'green') + s(2, 925, 200, 'Calculate and check', ['against Xero totals'], 'violet');
   b += s(1, 925, 200, 'Show the figures', ['KPIs, charts, tables'], 'green') + s(0, 925, 200, 'Choose views', ['period, basis, tracking'], 'blue') + s(0, 1200, 160, 'Review results', ['with the team'], 'blue') + s(0, 1400, 140, 'Decide', ['and follow up'], 'blue');
   b += arrow([[285, y(0) + 120], [285, y(2) + 28]]) + arrow([[370, y(2) + 75], [515, y(2) + 75], [515, y(0) + 122]]) + arrow([[600, y(0) + 75], [755, y(0) + 75], [755, y(2) + 28]]);
   b += arrow([[755, y(2) + 120], [755, y(3) + 28]], 'No', [755, y(3) - 2]) + arrow([[850, y(3) + 75], [1025, y(3) + 75], [1025, y(2) + 122]]);
@@ -51,7 +51,7 @@ const save = (name, w, h, title, sub, body) => writeFileSync(`${root}diagrams/${
   row(270, 'API entry', 0, [['Dashboard API', 'webhook trigger'], ['Settings', 'no secrets'], ['Read request', 'cleans input'], ['Route by action', '3 routes']], 'violet');
   row(430, 'Route 1: request a code', 0, ['Find user', 'Recent codes', 'Random for code', 'Prepare login code', 'Hash login code', 'Respond: code requested', 'Save login code', 'Email the code'], 'amber');
   row(590, 'Route 2: verify the code', 0, ['Hash submitted code', 'Find login code', 'Check code', 'Record attempt', 'New session token', 'Start session', 'Audit: sign-in', 'Respond: signed in'], 'amber');
-  row(750, 'Route 3: load figures', 0, [['Hash request token', 'authentication'], 'Find session', ['Check session', 'role'], 'Route by permission', ['Check cache', 'basis and tracking'], 'Read from Xero?'], 'violet');
+  row(750, 'Route 3: load figures', 0, [['Hash request token', 'authentication'], 'Find session', ['Find session user', 'still active?'], ['Check session', 'current role'], 'Route by permission', ['Check cache', 'basis and tracking'], 'Read from Xero?'], 'violet');
   row(910, 'Xero data retrieval (OAuth 2.0, read only, stops at the rate limit)', 0, ['Xero: organisation', 'Xero: tracking categories', ['Plan extraction', '24 months'], ['Xero: profit and loss', '24 calls'], 'Xero: chart of accounts', 'Xero: balance sheet', ['Plan bank periods', '12 months']], 'green');
   row(1070, 'Xero data retrieval, continued', 0, [['Xero: bank summary', '12 calls'], 'Xero: bank transfers', ['Xero: open invoices', 'paged'], ['Xero: open bills', 'paged']], 'green');
   row(1230, 'Transform, check and serve', 0, ['Collect responses', ['Build dataset', 'financial calculations'], ['Store extract', 'complete only'], 'Audit: Xero extract', ['Serve data', 'or earlier figures'], 'Send response'], 'blue');
@@ -60,7 +60,7 @@ const save = (name, w, h, title, sub, body) => writeFileSync(`${root}diagrams/${
   b += `<polyline points="${at(3) + 88},380 ${at(3) + 88},416 ${spine},416 ${spine},829" fill="none" stroke="#475569" stroke-width="2"/>`;
   for (const y of [509, 669, 829]) b += arrow([[spine, y], [at(0) - 2, y]]);
   const next = (column, y, label) => arrow([[at(column) + 88, y - 50], [at(column) + 88, y - 15], [first, y - 15], [first, y - 2]], label, label ? [at(column) + 88, y - 24] : null);
-  b += next(5, 910, 'yes') + next(6, 1070) + next(3, 1230);
-  b += arrow([[at(5) + W, 829], [1420, 829], [1420, 1215], [at(4) + 88, 1215], [at(4) + 88, 1276]], 'no: use stored figures', [1310, 1207]);
+  b += next(6, 910, 'yes') + next(6, 1070) + next(3, 1230);
+  b += arrow([[at(6) + W, 829], [1420, 829], [1420, 1215], [at(4) + 88, 1215], [at(4) + 88, 1276]], 'no: use stored figures', [1310, 1207]);
   save('n8n-workflow-overview', 1640, 1550, 'n8n workflow architecture', 'Main path of the live workflow, using the real node names. The second retrieval row continues from the first.', b);
 }

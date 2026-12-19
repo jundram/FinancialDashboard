@@ -63,7 +63,8 @@ td{font-variant-numeric:tabular-nums}
 .total tbody tr:last-child td{font-weight:700;border-bottom:0}
 .note{color:var(--ink2);font-size:13px;margin:10px 0 0}
 .notice{background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:10px 14px;margin-bottom:16px;color:#78350f}
-footer{margin-top:18px;color:var(--ink2);font-size:13px}
+footer{margin-top:10px;color:var(--ink2);font-size:13px}
+.checks{margin-top:18px;color:var(--ink2);font-size:13px}.checks summary{cursor:pointer}.checks .scroll{margin-top:8px}.checks td,.checks th{text-align:left!important;white-space:normal}
 .login{max-width:400px;margin:12vh auto}
 .login label{display:block;margin:16px 0 5px}
 .login input{width:100%;padding:11px;border:1px solid #94a3b8;border-radius:10px;font:inherit;margin-bottom:12px}
@@ -99,6 +100,7 @@ footer{margin-top:18px;color:var(--ink2);font-size:13px}
   <section id="commentary" class="card hidden" style="margin-bottom:18px"><h2>Commentary written by AI</h2><p class="sub">Latest 12 months, whole organisation. Check it against the figures.</p><p id="commentaryText" style="white-space:pre-wrap"></p></section>
   <div class="kpis" id="kpis"></div>
   <div class="grid" id="cards"></div>
+  <details id="checks" class="checks"><summary id="checksTitle"></summary><div id="checksTable"></div></details>
   <footer id="footer"></footer>
 </main>
 <script>/*__CALCULATIONS__*/</script>
@@ -336,17 +338,29 @@ function render() {
   draw('ar', 'bar', ages, [bars('Outstanding', Object.values(d.receivables.buckets), BLUE)]);
   draw('ap', 'bar', ages, [bars('Outstanding', Object.values(d.payables.buckets), AMBER)]);
 
-  $id('footer').textContent = [reconciliation(d),
+  showChecks(d);
+  $id('footer').textContent = [
     now.missingMonths ? now.missingMonths + ' month(s) could not be read, so totals are incomplete.' : '',
     state.options ? 'Costs with no tracking option are under Unassigned, so net profit leaves them out unless Unassigned is selected.' : '',
     typeof Chart === 'undefined' ? 'Charts could not load: check access to cdn.jsdelivr.net.' : ''].filter(Boolean).join(' ');
 }
-function reconciliation(d) {
-  const tested = d.checks.filter((c) => c.netDifference != null);
-  if (!tested.length) return 'Profit could not be checked against Xero.';
-  const off = tested.filter((c) => Math.abs(c.netDifference) > 0.05 || Math.abs(c.grossDifference || 0) > 0.05);
-  if (off.length) return off.length + ' of ' + tested.length + ' months differ from the profit in the Xero report: ' + off.map((c) => monthLabel(c.period)).join(', ') + '.';
-  return 'Check: calculated profit agrees with the ' + (d.meta.source === 'synthetic' ? 'synthetic Xero-format reports' : 'Xero reports') + ' in all ' + tested.length + ' months.';
+function showChecks(d) {
+  const months = (list, key) => list.map((c) => monthLabel(c[key])).join(', ');
+  const monthly = (c, key) => c.status === 'agrees' ? 'Agrees in all ' + c.tested + ' months' : 'Differs in ' + c.off.length + ' of ' + c.tested + ' months: ' + months(c.off, key);
+  const ledger = (c, kind) => c.status === 'agrees' ? 'Agrees' : 'Differs by ' + money(c.off[0].difference) + '. Unapplied credit notes, ' + kind + ' or currency revaluation can cause this';
+  const TEXT = {
+    profit: ['Profit', 'Gross and net profit in Profit and Loss', (c) => monthly(c, 'period')],
+    tracking: ['Tracking options', 'Total of every account in Profit and Loss', (c) => monthly(c, 'period')],
+    cash: ['Cash', 'Opening + in − out = closing, and each month opens where the last one closed', (c) => monthly(c, 'key')],
+    receivables: ['Receivables', 'Accounts receivable in the Balance Sheet', (c) => ledger(c, 'overpayments')],
+    payables: ['Payables', 'Accounts payable in the Balance Sheet', (c) => ledger(c, 'overpayments')],
+  };
+  const list = Calc.checks(d);
+  const named = (status) => list.filter((c) => c.status === status).map((c) => TEXT[c.key][0].toLowerCase()).join(', ');
+  const source = d.meta.source === 'synthetic' ? 'synthetic Xero-format reports' : 'Xero reports';
+  $id('checksTitle').textContent = 'Checks against the ' + source + ': ' + list.filter((c) => c.status === 'agrees').length + ' of ' + list.length + ' agree.'
+    + (named('differs') ? ' Different: ' + named('differs') + '.' : '') + (named('unknown') ? ' Not checked: ' + named('unknown') + '.' : '');
+  $id('checksTable').innerHTML = table(['Figure', 'Compared with', 'Result'], list.map((c) => [TEXT[c.key][0], TEXT[c.key][1], c.status === 'unknown' ? 'Could not be checked' : TEXT[c.key][2](c)]));
 }
 
 $id('refresh').onclick = () => load(true);

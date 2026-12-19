@@ -20,6 +20,7 @@ Source code, documentation and synthetic data only.
 | A leaked sign-in table | Codes and tokens are stored as HMAC-SHA256 hashes. The secret is in a credential |
 | Stolen session | 256-bit random token, kept only in the page's memory, ends after 24 hours |
 | Opening the API directly | Session and role are checked on every request |
+| Someone leaves or changes role | The user is looked up on every request. Setting `active` to false, removing the row or changing the role takes effect on their next request |
 | Harmful input | Every field is cleaned, and text is escaped before it is shown |
 | Changes to Xero data | Read scopes and `GET` requests only |
 | Data in execution logs | Successful executions are not saved |
@@ -43,7 +44,7 @@ Off by default. When switched on, it sends Anthropic the 12-month totals, curren
 
 ## Known limitations
 
-- Setting a user to inactive stops new codes but does not end a session that is already open. To remove access immediately, also delete their rows in `fpd_auth`. The same applies to changing a role.
+- Figures already on someone's screen stay there until the page is closed, even after their access is removed.
 - There is no limit per IP address. Add one at your reverse proxy.
 - Code requests sent at the same moment can exceed three emails. The limit of 15 attempts still applies.
 - Anyone with access to a user's mailbox can sign in as that user.

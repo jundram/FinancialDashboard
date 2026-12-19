@@ -9,7 +9,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from '../../scripts/run-node.mjs';
+import { createRequire } from 'node:module';
 import { startMail, startXero } from './stand-ins.mjs';
+const Calc = createRequire(import.meta.url)('../../src/dashboard/calculations.cjs');
 
 const PORT = 5690; const XERO = 5691; const MAIL = 5692; const base = `http://localhost:${PORT}/webhook/`;
 const bin = join(process.env.N8N_DIR || root, 'node_modules/n8n/bin/n8n');
@@ -48,10 +50,12 @@ try {
   server = spawn(process.execPath, [bin, 'start'], { env }); let log = '';
   server.stdout.on('data', (d) => { log += d; }); server.stderr.on('data', (d) => { log += d; });
   if (process.env.SHOW_LOG) process.on('exit', () => console.log(log));
-  await until(() => fetch(base + 'finance-dashboard-demo').then((r) => r.ok, () => false), 'n8n to start', 120);
+  // While it starts, n8n answers every address with 200 and a waiting text, so look for the real page.
+  const served = (path) => fetch(base + path).then(async (r) => r.ok && /Financial Performance Dashboard/.test(await r.text()), () => false);
+  await until(() => served('finance-dashboard-demo'), 'n8n to start', 120);
 
   // n8n opens the addresses of the three workflows one after the other.
-  await until(() => fetch(base + 'finance-dashboard').then((r) => r.ok, () => false), 'the live workflow', 120);
+  await until(() => served('finance-dashboard'), 'the live workflow', 120);
   const prepared = await until(async () => { const r = await post('e2e-setup', {}); return r.status !== 404 && r; }, 'the setup workflow', 120);
   assert.equal(prepared.body.email, 'manager@example.com', JSON.stringify(prepared)); pass('E02 the setup workflow creates the tables and the first manager');
   const html = await (await fetch(base + 'finance-dashboard-demo')).text(); assert.match(html, /Financial Performance Dashboard/);
@@ -76,9 +80,10 @@ try {
   const first = await api({ action: 'data', token }); assert.equal(first.status, 200, JSON.stringify(first.body));
   const data = first.body.data; assert.deepEqual(data.warnings, []); assert.equal(data.checks.length, 24);
   assert.ok(data.checks.every((c) => Math.abs(c.netDifference) < 0.05 && Math.abs(c.grossDifference) < 0.05));
+  assert.deepEqual(Calc.checks(data).map((c) => c.status), Array(5).fill('agrees'));
   assert.equal(data.meta.organisation, 'Demo Finance Company'); assert.equal(first.body.role, 'manager'); assert.ok(data.receivables.total > 0 && data.payables.total > 0 && data.cash.months.length === 12);
   assert.equal(xero.state.refreshed, 1); const used = xero.state.calls.length; assert.ok(used < 60, String(used)); assert.ok(xero.state.mostAtOnce <= 5); assert.ok(xero.state.calls.every((c) => c.method === 'GET'));
-  pass(`E07 full extraction: ${used} Xero calls, at most ${xero.state.mostAtOnce} at once, all read-only, profit agrees in 24 of 24 months, and an expired access token is renewed once`);
+  pass(`E07 full extraction: ${used} Xero calls, at most ${xero.state.mostAtOnce} at once, all read-only, all five checks agree, and an expired access token is renewed once`);
   await api({ action: 'data', token }); const soon = await api({ action: 'data', token, refresh: true });
   assert.equal(xero.state.calls.length, used); assert.match(soon.body.notice, /moments ago/); pass('E08 the second load uses the stored extract, and a refresh too soon does not call Xero');
   assert.equal((await api({ action: 'commentary', token })).status, 403); pass('E09 commentary is refused while it is switched off');
@@ -95,7 +100,10 @@ try {
 
   if (process.argv.includes('--slow')) {
     await new Promise((r) => setTimeout(r, 1000 * early.body.retryAfter + 1000));
+    xero.state.manyInvoices = true;
     const cash = await api({ action: 'data', token, basis: 'cash' }); assert.equal(cash.status, 200, JSON.stringify(cash.body)); assert.equal(cash.body.data.meta.basis, 'cash'); pass('E14 after that waiting time, the other basis loads');
+    xero.state.manyInvoices = false; const { receivables, warnings } = cash.body.data; const pages = xero.state.calls.filter((c) => c.path === 'Invoices' && /ACCREC/.test(c.query.where)).slice(1).map((c) => c.query.page);
+    assert.deepEqual(pages, ['1', '2', '3']); assert.equal(receivables.documents, 2350); assert.equal(receivables.total, 23735); assert.equal(receivables.difference, 0); assert.deepEqual(warnings, []); pass('E16 2,350 open invoices are read from three pages and agree with the Balance Sheet');
     await new Promise((r) => setTimeout(r, 91000)); const before = xero.state.calls.length; xero.state.failReport = true;
     const failed = await api({ action: 'data', token, refresh: true });
     assert.equal(failed.status, 200); assert.match(failed.body.notice, /previous figures/); assert.equal(failed.body.data.meta.extractedAt, data.meta.extractedAt); pass('E10 when Xero answers 429, the previous figures are shown with a notice');
@@ -103,6 +111,10 @@ try {
     xero.state.failReport = false; await new Promise((r) => setTimeout(r, 91000)); await api({ action: 'data', token, refresh: true });
     assert.equal(xero.state.calls.length, before + 26); pass('E15 the remaining calls are skipped, and Xero is left alone until its Retry-After has passed');
   }
+  const setUser = (change) => { const db = new DatabaseSync(join(home, '.n8n/database.sqlite'), { timeout: 10000 }); try { const { id } = db.prepare("SELECT id FROM data_table WHERE name = 'fpd_users'").get(); assert.equal(db.prepare(`UPDATE data_table_user_${id} SET ${change} WHERE email = ?`).run(email).changes, 1); } finally { db.close(); } };
+  setUser("role = 'viewer'"); assert.equal((await api({ action: 'data', token })).body.role, 'viewer');
+  setUser('active = 0'); assert.equal((await api({ action: 'data', token })).status, 401);
+  setUser("role = 'manager', active = 1"); assert.equal((await api({ action: 'data', token })).body.role, 'manager'); pass('E17 a changed role and a deactivated user take effect on the next request of an open session');
   mail.close(); await api({ action: 'request', email });
   const audit = () => { const db = new DatabaseSync(join(home, '.n8n/database.sqlite'), { readOnly: true }); try { const { id } = db.prepare("SELECT id FROM data_table WHERE name = 'fpd_audit'").get(); return db.prepare(`SELECT action, detail FROM data_table_user_${id}`).all(); } finally { db.close(); } };
   const rows = await until(() => { const r = audit(); return r.some((x) => x.action === 'failure') && r; }, 'the failure to be logged', 30);
