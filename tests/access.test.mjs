@@ -30,6 +30,12 @@ test('T13 wrong, expired, used and over-tried codes are refused', () => {
   assert.equal(check(codeRow({ used: true })).ok, false);
   assert.equal(check(codeRow({ attempts: 5 })).ok, false);
   assert.equal(check(codeRow({ attempts: 4 }), 'bad').used, true);
+  // The attempt is saved only while the row still holds the number that was read, so it must be passed on.
+  const second = check(codeRow({ attempts: 1 }), 'bad'); assert.deepEqual([second.before, second.attempts], [1, 2]);
+  // Several codes do not give more than 15 guesses in 15 minutes.
+  const rows = [codeRow({ id: 4 }), ...[1, 2, 3].map((id) => codeRow({ id, attempts: 5, used: true }))];
+  const many = runNode('check-code', { items: rows, nodes: { 'Read request': [{ code: '123456', email: 'a@example.com', now }], 'Hash submitted code': [{ hash: 'good' }] } })[0];
+  assert.equal(many.ok, false); assert.match(many.body.error, /Too many attempts/);
 });
 test('T14 sessions expire, and viewers can neither refresh nor ask for commentary', () => {
   const live = { id: 1, expiresAt: now + 1000, role: 'viewer' };
@@ -52,9 +58,36 @@ test('T15 cache: fresh data is reused, refreshes are spaced, and a failed refres
   assert.equal(reply.body.data.marker, 'old'); assert.match(reply.body.notice, /previous figures/);
 });
 test('T16 the extraction plan covers 24 complete months and uses the chosen category', () => {
-  const plan = (cats, categoryId = '', basis = 'cash') => runNode('plan-extraction', { items: [{ TrackingCategories: cats }], nodes: { 'Check cache': [{ categoryId, basis }], Settings: [{ timezone: 'Australia/Sydney' }] } });
+  const plan = (cats, categoryId = '', basis = 'cash') => runNode('plan-extraction', { items: [{ statusCode: 200, body: { TrackingCategories: cats } }], nodes: { 'Check cache': [{ categoryId, basis }], Settings: [{ timezone: 'Australia/Sydney' }] } });
   const two = [{ TrackingCategoryID: 'a', Status: 'ACTIVE' }, { TrackingCategoryID: 'b', Status: 'ACTIVE' }];
   assert.equal(plan(two).length, 24); assert.equal(plan(two, 'b')[0].query.trackingCategoryID, 'b'); assert.equal(plan(two, 'gone')[0].categoryId, 'a');
   assert.equal(plan(two)[0].query.paymentsOnly, 'true'); assert.equal('trackingCategoryID' in plan([])[0].query, false);
   assert.ok(plan(two)[23].to < plan(two)[0].today);
+});
+test('T19 figures that are not ready come with a waiting time, and a long pause asked for by Xero is respected', () => {
+  const cache = (staticData, request = {}) => runNode('check-cache', { items: [{ basis: 'cash', categoryId: '', refresh: false, ...request }], nodes: { Settings: [{ cacheHours: 4 }] }, staticData })[0];
+  const serve = (staticData, session, extra = {}) => runNode('serve-data', { nodes: { 'Check cache': [session], Settings: [{}], ...extra }, staticData })[0];
+  const recent = { lastExtract: Date.now() - 20000, extracts: {} };
+  const asked = cache(recent); assert.equal(asked.extract, false);
+  const reply = serve(recent, asked); assert.equal(reply.status, 503); assert.ok(reply.body.retryAfter > 60 && reply.body.retryAfter <= 70, String(reply.body.retryAfter));
+  const paused = { pausedUntil: Date.now() + 600000, lastExtract: Date.now() - 300000, extracts: {} };
+  assert.equal(cache(paused).extract, false); assert.ok(cache(paused).wait > 590); assert.equal(cache({ ...paused, pausedUntil: Date.now() - 1 }).extract, true);
+  const partial = { extracts: { 'cash:default': { meta: { extractedAt: new Date().toISOString(), partial: true } } } };
+  assert.equal(cache(partial).extract, true);
+});
+test('T20 a 429 stops the extraction, and its Retry-After is stored', () => {
+  const limited = { statusCode: 429, headers: { 'retry-after': '240' }, body: {} };
+  const [stop] = runNode('stop-rate-limited', { nodes: { 'Xero: organisation': [{ statusCode: 200, body: {} }], 'Xero: tracking categories': [limited] } });
+  assert.equal(stop.complete, false); assert.equal(stop.retryAfter, 240);
+  const staticData = { extracts: { 'cash:default': 'old' } };
+  runNode('store-extract', { items: [stop], nodes: { 'Check cache': [{ key: 'cash:default', basis: 'cash' }] }, staticData });
+  assert.ok(staticData.pausedUntil > Date.now() + 230000); assert.equal(staticData.extracts['cash:default'], 'old');
+});
+test('T21 a temporary failure in a smaller report is kept as partial, and permanent ones are only reported', () => {
+  const ok = (body = {}) => ({ statusCode: 200, body });
+  const collect = (summary) => runNode('collect-responses', { nodes: { 'Plan extraction': [{ key: '2026-01', basis: 'cash', categoryId: '' }], 'Plan bank periods': [{ key: '2026-01' }], 'Xero: bank summary': [summary],
+    ...Object.fromEntries(['organisation', 'tracking categories', 'chart of accounts', 'profit and loss', 'balance sheet', 'bank transfers', 'open invoices', 'open bills'].map((n) => ['Xero: ' + n, [ok({ from: n })]])) } })[0];
+  const down = collect({ statusCode: 503, body: {} }); assert.equal(down.temporary, 1); assert.match(down.responses.bankSummary[0].error, /503/);
+  assert.equal(down.responses.organisation.from, 'organisation');
+  assert.equal(collect({ statusCode: 403, body: { Detail: 'No scope' } }).temporary, 0); assert.equal(collect(ok()).temporary, 0); assert.equal(collect({ error: 'connection lost' }).temporary, 1);
 });

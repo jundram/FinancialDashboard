@@ -147,7 +147,7 @@ async function api(action, params = {}) {
   let body = {};
   try { body = await response.json(); } catch (e) { /* reported below */ }
   if (response.status === 401) { setToken(''); showLogin(body.error || 'Please sign in again.'); throw new Error('signed out'); }
-  if (!body.ok) throw new Error(body.error || 'The dashboard service did not respond (' + response.status + ').');
+  if (!body.ok) throw Object.assign(new Error(body.error || 'The dashboard service did not respond (' + response.status + ').'), { retryAfter: body.retryAfter });
   return body;
 }
 function setToken(value) { token = value; try { sessionStorage.setItem('fpd', value); } catch (e) { /* memory only */ } }
@@ -155,13 +155,32 @@ function showLogin(message) { $id('app').classList.add('hidden'); $id('login').c
 function notice(message) { $id('notice').textContent = message || ''; $id('notice').classList.toggle('hidden', !message); }
 const categoryId = (data) => (data.meta.category || {}).id || '';
 
-async function load(refresh) {
+// Xero limits how often it can be read. When figures are not ready, the page counts down and asks again by itself.
+const MAX_WAIT = 300; const MAX_TRIES = 3;
+let loadNumber = 0; let countdown = null;
+function waitAndLoad(seconds, tries, reason) {
+  const wanted = state.basis === 'cash' ? 'cash' : 'accrual';
+  notice(reason + ' The ' + wanted + ' figures will load by themselves.' + (state.data ? ' Until then, the figures below are the previous selection.' : ''));
+  const readyAt = Date.now() + seconds * 1000;
+  const tick = () => {
+    const left = Math.ceil((readyAt - Date.now()) / 1000);
+    if (left > 0) { $id('status').textContent = 'Loading in ' + left + ' s'; return; }
+    load(false, tries + 1);
+  };
+  countdown = setInterval(tick, 1000);
+  tick();
+}
+
+async function load(refresh, tries = 0) {
+  const number = ++loadNumber; // a newer choice replaces one that is still loading or waiting
+  clearInterval(countdown);
   $id('refresh').disabled = true;
   $id('status').textContent = 'Loading…';
   $id('login').classList.add('hidden');
   $id('app').classList.remove('hidden');
   try {
     const result = await api('data', { basis: state.basis, categoryId: state.category, refresh: Boolean(refresh) });
+    if (number !== loadNumber) return;
     if (!state.data || categoryId(state.data) !== categoryId(result.data)) state.options = null;
     state.data = result.data;
     state.role = result.role;
@@ -171,8 +190,10 @@ async function load(refresh) {
     notice([result.notice, ...result.data.warnings].filter(Boolean).join(' '));
     render();
   } catch (error) {
+    if (number !== loadNumber) return;
+    if (error.retryAfter <= MAX_WAIT && tries < MAX_TRIES) { waitAndLoad(error.retryAfter, tries, error.message); return; }
     if (error.message !== 'signed out') {
-      notice(error.message);
+      notice(error.message + (error.retryAfter ? ' Please try again in ' + Math.ceil(error.retryAfter / 60) + ' minutes.' : ''));
       $id('status').textContent = 'No data';
       if (state.data) { state.basis = state.data.meta.basis; state.category = categoryId(state.data); render(); }
     }
@@ -205,10 +226,10 @@ function renderFilters() {
     render();
   });
   chips('ranges', Object.entries(RANGE_LABELS), (k) => state.range === k, (k) => { state.range = k; render(); });
-  chips('bases', [['accrual', 'Accrual'], ['cash', 'Cash']], (k) => state.basis === k, (k) => { if (k !== state.basis) { state.basis = k; load(); } });
+  chips('bases', [['accrual', 'Accrual'], ['cash', 'Cash']], (k) => meta.basis === k, (k) => { if (k !== state.basis) { state.basis = k; load(); } });
   // Xero allows two active tracking categories. With one or none there is nothing to choose, so the switch is hidden.
   $id('categoryFilter').classList.toggle('hidden', meta.categories.length < 2);
-  chips('categories', meta.categories.map((c) => [c.id, c.name]), (k) => state.category === k, (k) => { if (k !== state.category) { state.category = k; load(); } });
+  chips('categories', meta.categories.map((c) => [c.id, c.name]), (k) => categoryId(state.data) === k, (k) => { if (k !== state.category) { state.category = k; load(); } });
   $id('optionFilter').classList.toggle('hidden', !meta.category);
   $id('optionLabel').textContent = meta.category ? meta.category.name + ' (from Xero tracking)' : '';
   chips('options', [['all', 'All'], ...options.map((o, i) => [String(i), o])], (k) => (k === 'all' ? !state.options : Boolean(state.options && state.options.has(Number(k)))), (k) => { toggleOption(k); render(); });
@@ -332,7 +353,7 @@ $id('refresh').onclick = () => load(true);
 $id('comment').onclick = async () => {
   $id('comment').disabled = true;
   try {
-    const result = await api('commentary', { basis: state.basis, categoryId: state.category });
+    const result = await api('commentary', { basis: state.data.meta.basis, categoryId: categoryId(state.data) });
     $id('commentaryText').textContent = result.text;
     $id('commentary').classList.remove('hidden');
   } catch (error) { if (error.message !== 'signed out') notice(error.message); }

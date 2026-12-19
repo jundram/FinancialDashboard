@@ -59,10 +59,13 @@ Two independent choices:
 
 | Situation | Result |
 |---|---|
-| A Xero call fails | Up to three tries, five seconds apart, then a warning |
+| Xero answers 429 | The remaining calls are skipped. Xero is not called again until its `Retry-After` has passed |
+| Xero is unavailable (5xx or no answer) | A warning. The extract is marked partial and read again on the next visit, at least 90 seconds later |
+| Another failed call, such as 403 | A warning |
 | A profit and loss month is missing | The extract is incomplete and is not stored. The previous figures are shown with a notice |
 | Another report is missing | The extract is stored, and the page shows a warning |
-| No earlier figures exist | A 503 reply with the reason |
+| No earlier figures exist | A 503 reply with the reason and the seconds to wait. For waits up to five minutes the page counts down and tries again, at most three times |
+| Another basis or tracking category is chosen within 90 seconds of an extract | The same countdown. The previous figures stay on screen |
 | Refresh within 90 seconds of the last one | Stored figures and a notice. Xero is not called |
 | The workflow itself fails | The failure is written to `fpd_audit` |
 
@@ -96,7 +99,15 @@ Follow [Xero integration](xero-integration.md#connect-your-organisation).
 
 ### 5. Import and publish
 
-Import `workflow/financial-performance-dashboard.json`. Select the credentials on the nodes that show a warning, edit **Settings**, and publish. Open `/webhook/finance-dashboard`.
+Import `workflow/financial-performance-dashboard.json`. Select the credentials on the nodes that show a warning, edit **Settings** (below), and publish. Open `/webhook/finance-dashboard`.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `xeroTenantId` | `YOUR_XERO_TENANT_ID` | The Xero organisation to read |
+| `timezone` | `Australia/Sydney` | Decides which month is the last complete one |
+| `cacheHours` | `4` | How long an extract is reused |
+| `emailFrom` | `no-reply@example.com` | Sender of sign-in codes |
+| `aiCommentary` | `false` | Optional commentary, managers only |
 
 ### 6. Add users
 

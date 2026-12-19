@@ -6,7 +6,7 @@
 
 | File | Nodes | Purpose |
 |---|---|---|
-| `financial-performance-dashboard.json` | 58, plus 9 notes | The live workflow |
+| `financial-performance-dashboard.json` | 61, plus 9 notes | The live workflow |
 | `demo-workflow.json` | 8, plus 1 note | Synthetic data, no credentials |
 | `setup-data-tables.json` | 6, plus 1 note | Creates the tables and first user. Run once |
 
@@ -29,7 +29,7 @@ The demo is a separate workflow so that people can try it before connecting anyt
 | `Respond: code requested` | Answers before sending, with the same text for everyone |
 | `Save login code`, `Email the code` | Only for active users |
 
-**4. Verify code and start session.** `Check code` applies the rules: newest code, ten minutes, five attempts, single use. `New session token` creates a random token, and only its hash is saved by `Start session`.
+**4. Verify code and start session.** `Check code` applies the rules: newest code, ten minutes, five attempts, single use. `Record attempt` saves only if the row still holds the attempt number that was read. If another guess came first, nothing is saved and the reply says nothing about the code. `New session token` creates a random token, and only its hash is saved by `Start session`.
 
 **5. Permission and cache.**
 
@@ -37,7 +37,7 @@ The demo is a separate workflow so that people can try it before connecting anyt
 |---|---|
 | `Find session`, `Check session` | Confirm the session and role on every request |
 | `Route by permission` | Data, commentary or refusal |
-| `Check cache` | Reads Xero if there is no extract, if it is older than `cacheHours`, or if a manager asks |
+| `Check cache` | Reads Xero if there is no extract, if it is older than `cacheHours` or partial, or if a manager asks. Never within 90 seconds of the last extract, or before Xero's `Retry-After` has passed |
 
 **6. Xero data retrieval.**
 
@@ -45,6 +45,7 @@ The demo is a separate workflow so that people can try it before connecting anyt
 |---|---|---|
 | `Xero: organisation` | 1 | Name, currency, financial year end |
 | `Xero: tracking categories` | 1 | Finds the active categories |
+| `Limit hit at start?`, `Limit hit in reports?` | – | If Xero answered 429, skip the remaining calls |
 | `Plan extraction` | – | Lists 24 complete months and the chosen category |
 | `Xero: profit and loss` | 24 | One per month, with a column per tracking option |
 | `Xero: chart of accounts` | 1 | Account types |
@@ -54,7 +55,7 @@ The demo is a separate workflow so that people can try it before connecting anyt
 | `Xero: bank transfers` | 1 | To remove transfers between own accounts |
 | `Xero: open invoices`, `Xero: open bills` | 1 each or more | Up to 1,000 documents a page |
 
-**7. Transform, check and serve.** `Collect responses` gathers everything, `Build dataset` calculates and checks, `Store extract` keeps complete extracts only, `Audit: Xero extract` records the result, and `Serve data` returns the newest good figures.
+**7. Transform, check and serve.** `Stop: rate limited` replaces the first two steps when Xero answered 429. `Collect responses` gathers everything, `Build dataset` calculates and checks, `Store extract` keeps complete extracts only, `Audit: Xero extract` records the result, and `Serve data` returns the newest good figures.
 
 **8. Optional AI commentary.** Disabled. To use it, enable `Write commentary`, add an Anthropic credential and set `aiCommentary` to `true`. Read [what is sent](security-and-privacy.md#optional-ai-commentary) first. This branch has only been tested for being refused while it is off; no commentary has been generated.
 
@@ -68,7 +69,7 @@ All requests are `POST` with a JSON body to `/webhook/finance-dashboard-api`.
 |---|---|---|---|
 | `request` | `email` | 200, same message for any address | – |
 | `verify` | `email`, `code` | 200 with `token` | 400 |
-| `data` | `token`, `basis`, `categoryId`, `refresh` | 200 with `data`, `role`, `notice` | 401, 503 |
+| `data` | `token`, `basis`, `categoryId`, `refresh` | 200 with `data`, `role`, `notice` | 401, 503 with `retryAfter` in seconds |
 | `commentary` | `token`, `basis`, `categoryId` | 200 with `text` | 401, 403, 409, 502 |
 
 Any other action returns 400.

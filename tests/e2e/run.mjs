@@ -23,7 +23,7 @@ const until = async (check, what, seconds = 60) => { for (let i = 0; i < seconds
 const load = (file, id) => ({ id, ...JSON.parse(readFileSync(`${root}workflow/${file}.json`, 'utf8')) });
 const live = load('financial-performance-dashboard', 'fpdLive'); const demo = load('demo-workflow', 'fpdDemo'); const setup = load('setup-data-tables', 'fpdSetup');
 const credentials = {
-  oAuth2Api: { id: 'credXero', name: 'Xero OAuth 2.0', type: 'oAuth2Api', data: { grantType: 'authorizationCode', authUrl: 'http://localhost/a', accessTokenUrl: 'http://localhost/t', clientId: 'test', clientSecret: 'test', scope: '', authentication: 'header', oauthTokenData: { access_token: 'test-access-token', token_type: 'Bearer' } } },
+  oAuth2Api: { id: 'credXero', name: 'Xero OAuth 2.0', type: 'oAuth2Api', data: { grantType: 'authorizationCode', authUrl: 'http://localhost/a', accessTokenUrl: `http://127.0.0.1:${XERO}/token`, clientId: 'test', clientSecret: 'test', scope: '', authentication: 'header', oauthTokenData: { access_token: 'expired-token', refresh_token: 'test-refresh-token', token_type: 'Bearer' } } },
   crypto: { id: 'credCrypto', name: 'Dashboard signing secret', type: 'crypto', data: { hmacSecret: 'local-test-secret' } },
   smtp: { id: 'credMail', name: 'SMTP account', type: 'smtp', data: { host: '127.0.0.1', port: MAIL, secure: false, disableStartTls: true, user: '', password: '' } },
 };
@@ -50,7 +50,10 @@ try {
   if (process.env.SHOW_LOG) process.on('exit', () => console.log(log));
   await until(() => fetch(base + 'finance-dashboard-demo').then((r) => r.ok, () => false), 'n8n to start', 120);
 
-  assert.equal((await post('e2e-setup', {})).body.email, 'manager@example.com'); pass('E02 the setup workflow creates the tables and the first manager');
+  // n8n opens the addresses of the three workflows one after the other.
+  await until(() => fetch(base + 'finance-dashboard').then((r) => r.ok, () => false), 'the live workflow', 120);
+  const prepared = await until(async () => { const r = await post('e2e-setup', {}); return r.status !== 404 && r; }, 'the setup workflow', 120);
+  assert.equal(prepared.body.email, 'manager@example.com', JSON.stringify(prepared)); pass('E02 the setup workflow creates the tables and the first manager');
   const html = await (await fetch(base + 'finance-dashboard-demo')).text(); assert.match(html, /Financial Performance Dashboard/);
   const d = await post('finance-dashboard-demo-api', { action: 'data', basis: 'cash' });
   assert.equal(d.body.data.meta.basis, 'cash'); assert.equal(d.body.data.meta.source, 'synthetic'); pass('E03 the demo runs without credentials');
@@ -65,23 +68,40 @@ try {
   assert.equal(mail.messages.length, 1); pass('E05 only the registered address receives a code, and both get the same reply');
   const code = /code is (\d{6})/.exec(mail.messages[0])[1];
   assert.equal((await api({ action: 'verify', email, code: code === '000000' ? '111111' : '000000' })).status, 400);
-  const signed = await api({ action: 'verify', email, code }); assert.equal(signed.status, 200); const token = signed.body.token; assert.match(token, /^[0-9a-f]{64}$/);
-  assert.equal((await api({ action: 'verify', email, code })).status, 400); pass('E06 wrong code refused, right code signs in, and it works only once');
+  // The right code, sent ten times at the same moment, must sign in exactly once.
+  const signIns = (await Promise.all(Array.from({ length: 10 }, () => api({ action: 'verify', email, code })))).filter((r) => r.status === 200);
+  assert.equal(signIns.length, 1); const [signed] = signIns; const token = signed.body.token; assert.match(token, /^[0-9a-f]{64}$/);
+  assert.equal((await api({ action: 'verify', email, code })).status, 400); pass('E06 wrong code refused, right code signs in, and only once even when sent ten times together');
 
   const first = await api({ action: 'data', token }); assert.equal(first.status, 200, JSON.stringify(first.body));
   const data = first.body.data; assert.deepEqual(data.warnings, []); assert.equal(data.checks.length, 24);
   assert.ok(data.checks.every((c) => Math.abs(c.netDifference) < 0.05 && Math.abs(c.grossDifference) < 0.05));
   assert.equal(data.meta.organisation, 'Demo Finance Company'); assert.equal(first.body.role, 'manager'); assert.ok(data.receivables.total > 0 && data.payables.total > 0 && data.cash.months.length === 12);
-  const used = xero.state.calls.length; assert.ok(used < 60, String(used)); assert.ok(xero.state.mostAtOnce <= 5); assert.ok(xero.state.calls.every((c) => c.method === 'GET'));
-  pass(`E07 full extraction: ${used} Xero calls, at most ${xero.state.mostAtOnce} at once, all read-only, profit agrees in 24 of 24 months`);
+  assert.equal(xero.state.refreshed, 1); const used = xero.state.calls.length; assert.ok(used < 60, String(used)); assert.ok(xero.state.mostAtOnce <= 5); assert.ok(xero.state.calls.every((c) => c.method === 'GET'));
+  pass(`E07 full extraction: ${used} Xero calls, at most ${xero.state.mostAtOnce} at once, all read-only, profit agrees in 24 of 24 months, and an expired access token is renewed once`);
   await api({ action: 'data', token }); const soon = await api({ action: 'data', token, refresh: true });
   assert.equal(xero.state.calls.length, used); assert.match(soon.body.notice, /moments ago/); pass('E08 the second load uses the stored extract, and a refresh too soon does not call Xero');
   assert.equal((await api({ action: 'commentary', token })).status, 403); pass('E09 commentary is refused while it is switched off');
 
+  const early = await api({ action: 'data', token, basis: 'cash' }); assert.equal(early.status, 503); assert.ok(early.body.retryAfter > 0 && early.body.retryAfter <= 90);
+  assert.equal(xero.state.calls.length, used); pass('E12 the other basis, asked for too soon, gets a waiting time instead of calling Xero');
+
+  // Twenty wrong guesses at the same moment. At most five may be judged.
+  await api({ action: 'request', email }); await until(() => mail.messages.length === 2, 'the second email');
+  const second = /code is (\d{6})/.exec(mail.messages[1])[1]; const wrong = Array.from({ length: 20 }, (_, i) => String((Number(second) + 1 + i) % 1000000).padStart(6, '0'));
+  const guesses = await Promise.all(wrong.map((guess) => api({ action: 'verify', email, code: guess })));
+  assert.ok(guesses.every((g) => g.status === 400), JSON.stringify(guesses.map((g) => g.status))); const judged = guesses.filter((g) => /not correct/.test(g.body.error)).length; assert.ok(judged >= 1 && judged <= 5, String(judged));
+  pass(`E13 of 20 guesses sent together, ${judged} judged (limit 5)`);
+
   if (process.argv.includes('--slow')) {
-    await new Promise((r) => setTimeout(r, 91000)); xero.state.failReport = true;
+    await new Promise((r) => setTimeout(r, 1000 * early.body.retryAfter + 1000));
+    const cash = await api({ action: 'data', token, basis: 'cash' }); assert.equal(cash.status, 200, JSON.stringify(cash.body)); assert.equal(cash.body.data.meta.basis, 'cash'); pass('E14 after that waiting time, the other basis loads');
+    await new Promise((r) => setTimeout(r, 91000)); const before = xero.state.calls.length; xero.state.failReport = true;
     const failed = await api({ action: 'data', token, refresh: true });
     assert.equal(failed.status, 200); assert.match(failed.body.notice, /previous figures/); assert.equal(failed.body.data.meta.extractedAt, data.meta.extractedAt); pass('E10 when Xero answers 429, the previous figures are shown with a notice');
+    const after = xero.state.calls.slice(before).map((c) => c.path); assert.equal(after.filter((p) => !/ProfitAndLoss|Organisation|TrackingCategories/.test(p)).length, 0); assert.equal(after.length, 26);
+    xero.state.failReport = false; await new Promise((r) => setTimeout(r, 91000)); await api({ action: 'data', token, refresh: true });
+    assert.equal(xero.state.calls.length, before + 26); pass('E15 the remaining calls are skipped, and Xero is left alone until its Retry-After has passed');
   }
   mail.close(); await api({ action: 'request', email });
   const audit = () => { const db = new DatabaseSync(join(home, '.n8n/database.sqlite'), { readOnly: true }); try { const { id } = db.prepare("SELECT id FROM data_table WHERE name = 'fpd_audit'").get(); return db.prepare(`SELECT action, detail FROM data_table_user_${id}`).all(); } finally { db.close(); } };

@@ -35,7 +35,8 @@ function workflow(name, settings = {}) {
   const when = (nodeName, position, expression) => add(nodeName, 'n8n-nodes-base.if', 2.2, position, { conditions: condition(`={{ ${expression} }}`, { type: 'boolean', operation: 'true', singleValue: true }), options: {} });
   const route = (nodeName, position, values) => add(nodeName, 'n8n-nodes-base.switch', 3.2, position, { rules: { values: values.map((v) => ({ conditions: condition('={{ $json.route }}', { type: 'string', operation: 'equals' }, v), renameOutput: true, outputKey: v })) }, options: { fallbackOutput: 'extra' } });
   const note = (title, text, position, width, height, color) => add('Note: ' + title, 'n8n-nodes-base.stickyNote', 1, position, { content: `## ${title}\n${text}`, width, height, color });
-  return { add, link, chain, result, code, webhook, respond, servePage, when, route, note };
+  const node = (nodeName) => nodes.find((n) => n.name === nodeName);
+  return { add, node, link, chain, result, code, webhook, respond, servePage, when, route, note };
 }
 const pageCode = (config) => ({ js: `// Generated from src/dashboard by scripts/build.mjs. The page holds no financial data.\nreturn [{ json: { html: ${JSON.stringify(page(config))} } }];\n` });
 
@@ -95,19 +96,21 @@ function liveWorkflow() {
   w.link('Route by action', 'Find user', 0);
   w.chain('Find user', 'Recent codes', 'Random for code', 'Prepare login code', 'Hash login code', 'Respond: code requested', 'Send the code?', 'Save login code', 'Email the code');
 
-  w.note('4. Verify code and start session', 'Five attempts per code, then it is locked. Sessions last 24 hours and only their hash is stored.', [940, 140], 2440, 420, 5);
+  w.note('4. Verify code and start session', 'Five attempts per code, counted one at a time, then it is locked. Sessions last 24 hours and only their hash is stored.', [940, 140], 2440, 420, 5);
   hmac('Hash submitted code', [1000, 320], '={{ $json.email + ":" + $json.code }}');
   t.find('Find login code', [1220, 320], 'fpd_auth', { email: from('Read request', 'email'), kind: 'code' });
   w.code('Check code', [1440, 320], 'check-code');
   w.when('Code on file?', [1660, 320], '$json.found');
-  t.update('Record attempt', [1880, 260], 'fpd_auth', { id: from('Check code', 'rowId') }, { attempts: from('Check code', 'attempts'), used: from('Check code', 'used') });
-  w.when('Code correct?', [2100, 260], "$('Check code').first().json.ok");
+  t.update('Record attempt', [1880, 260], 'fpd_auth', { id: from('Check code', 'rowId'), attempts: from('Check code', 'before'), used: false }, { attempts: from('Check code', 'attempts'), used: from('Check code', 'used') });
+  // Two guesses at the same moment: only one matches the row. The other gets no row back, and learns nothing about its guess.
+  Object.assign(w.node('Record attempt'), { alwaysOutputData: true });
+  w.when('Code correct?', [2100, 260], "$json.id != null && $('Check code').first().json.ok");
   random('New session token', [2320, 240], 64);
   hmac('Hash session token', [2540, 240], '={{ $json.random }}');
   t.insert('Start session', [2760, 240], 'fpd_auth', { kind: 'session', email: from('Check code', 'email'), secretHash: from('Hash session token', 'hash'), role: from('Check code', 'role'), expiresAt: '={{ Date.now() + 24 * 3600000 }}', attempts: 0, used: false });
   t.insert('Audit: sign-in', [2980, 240], 'fpd_audit', { email: from('Check code', 'email'), action: 'sign-in', detail: 'Signed in with an emailed code' });
   w.respond('Respond: signed in', [3200, 240], "{ ok: true, token: $('New session token').first().json.random }", 200);
-  w.respond('Respond: code rejected', [2320, 420], "$('Check code').first().json.body", 400);
+  w.respond('Respond: code rejected', [2320, 420], "$('Check code').first().json.found && $json.id == null ? { ok: false, error: 'Please try that code again.' } : $('Check code').first().json.body", 400);
   w.link('Route by action', 'Hash submitted code', 1);
   w.chain('Hash submitted code', 'Find login code', 'Check code', 'Code on file?', 'Record attempt', 'Code correct?', 'New session token', 'Hash session token', 'Start session', 'Audit: sign-in', 'Respond: signed in');
   w.link('Code on file?', 'Respond: code rejected', 1);
@@ -125,12 +128,13 @@ function liveWorkflow() {
   w.chain('Hash request token', 'Find session', 'Check session', 'Route by permission', 'Check cache', 'Read from Xero?');
   w.link('Route by permission', 'Send response', 2);
 
-  w.note('6. Xero data retrieval (read only, OAuth 2.0)', 'Xero is the only financial data source. Three calls at a time, up to three tries each. A failed call becomes a warning on the dashboard, not a crash.', [2540, 580], 1800, 660, 7);
+  w.note('6. Xero data retrieval (read only, OAuth 2.0)', 'Xero is the only financial data source. Three calls at a time. If Xero answers 429, the remaining calls are skipped and its Retry-After is respected. Other failed calls become a warning, not a crash.', [2540, 580], 1800, 660, 7);
   const xero = (name, position, path, options = {}) => w.add(name, 'n8n-nodes-base.httpRequest', 4.2, position, {
     url: 'https://api.xero.com/api.xro/2.0/' + path, authentication: 'genericCredentialType', genericAuthType: 'oAuth2Api',
     sendQuery: Boolean(options.query), ...(options.query ? { specifyQuery: 'json', jsonQuery: options.query } : {}),
     sendHeaders: true, headerParameters: { parameters: [{ name: 'xero-tenant-id', value: from('Settings', 'xeroTenantId') }, { name: 'Accept', value: 'application/json' }] },
-    options: { timeout: 60000, ...(options.many ? { batching: { batch: { batchSize: 3, batchInterval: 1200 } } } : {}), ...(options.paged ? { pagination: { pagination: { paginationMode: 'updateAParameterInEachRequest', parameters: { parameters: [{ type: 'qs', name: 'page', value: '={{ $pageCount + 1 }}' }] }, paginationCompleteWhen: 'other', completeExpression: '={{ ($response.body.Invoices || []).length < 1000 }}', limitPagesFetched: true, maxRequests: 10 } } } : {}) },
+    // The full response is kept, so a 429 can be recognised and its Retry-After header read.
+    options: { timeout: 60000, response: { response: { fullResponse: true, neverError: true } }, ...(options.many ? { batching: { batch: { batchSize: 3, batchInterval: 1200 } } } : {}), ...(options.paged ? { pagination: { pagination: { paginationMode: 'updateAParameterInEachRequest', parameters: { parameters: [{ type: 'qs', name: 'page', value: '={{ $pageCount + 1 }}' }] }, paginationCompleteWhen: 'other', completeExpression: '={{ ($response.body.Invoices || []).length < 1000 }}', limitPagesFetched: true, maxRequests: 10 } } } : {}) },
   }, { ...credential('oAuth2Api', 'Xero OAuth 2.0'), retryOnFail: true, maxTries: 3, waitBetweenTries: 5000, onError: 'continueRegularOutput', ...(options.many ? {} : { executeOnce: true }) });
   const query = (text) => `={{ JSON.stringify(${text}) }}`;
   xero('Xero: organisation', [2600, 760], 'Organisation');
@@ -146,7 +150,17 @@ function liveWorkflow() {
   xero('Xero: open invoices', [3260, 1020], 'Invoices', { query: open('ACCREC'), paged: true });
   xero('Xero: open bills', [3480, 1020], 'Invoices', { query: open('ACCPAY'), paged: true });
   w.link('Read from Xero?', 'Xero: organisation', 0);
-  w.chain('Xero: organisation', 'Xero: tracking categories', 'Plan extraction', 'Xero: profit and loss', 'Xero: chart of accounts', 'Xero: balance sheet', 'Plan bank periods', 'Xero: bank summary', 'Xero: bank transfers', 'Xero: open invoices', 'Xero: open bills', 'Collect responses');
+  w.when('Limit hit at start?', [2820, 900], "[$('Xero: organisation').first().json, $('Xero: tracking categories').first().json].some((r) => r.statusCode === 429)");
+  w.when('Limit hit in reports?', [3260, 900], "$('Xero: profit and loss').all().some((i) => i.json.statusCode === 429)");
+  w.code('Stop: rate limited', [4440, 900], 'stop-rate-limited', { executeOnce: true });
+  w.link('Limit hit at start?', 'Stop: rate limited', 0);
+  w.link('Limit hit at start?', 'Plan extraction', 1);
+  w.link('Limit hit in reports?', 'Stop: rate limited', 0);
+  w.link('Limit hit in reports?', 'Xero: chart of accounts', 1);
+  w.link('Stop: rate limited', 'Store extract');
+  w.chain('Xero: organisation', 'Xero: tracking categories', 'Limit hit at start?');
+  w.chain('Plan extraction', 'Xero: profit and loss', 'Limit hit in reports?');
+  w.chain('Xero: chart of accounts', 'Xero: balance sheet', 'Plan bank periods', 'Xero: bank summary', 'Xero: bank transfers', 'Xero: open invoices', 'Xero: open bills', 'Collect responses');
 
   w.note('7. Transform, check and serve', 'Classifies accounts by Xero type, compares the result with Xero\'s own profit, and stores complete extracts only.', [4380, 580], 1040, 660, 4);
   w.code('Collect responses', [4440, 1020], 'collect-responses', { executeOnce: true });

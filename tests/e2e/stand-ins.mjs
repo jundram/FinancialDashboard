@@ -4,20 +4,21 @@ import { createServer as createTcpServer } from 'node:net';
 import { runNode } from '../../scripts/run-node.mjs';
 
 export async function startXero(port) {
-  const state = { calls: [], failReport: false, openNow: 0, mostAtOnce: 0 };
+  const state = { calls: [], refreshed: 0, failReport: false, openNow: 0, mostAtOnce: 0 };
   const today = new Date().toISOString().slice(0, 10);
   const feeds = Object.fromEntries(['accrual', 'cash'].map((basis) => [basis, runNode('load-synthetic-data', { items: [{ today, params: { basis } }] })[0].responses]));
   const server = createServer(async (request, response) => {
     state.mostAtOnce = Math.max(state.mostAtOnce, ++state.openNow);
+    if (request.url === '/token') { state.openNow--; state.refreshed += 1; response.writeHead(200, { 'Content-Type': 'application/json' }); return response.end(JSON.stringify({ access_token: 'test-access-token', refresh_token: 'test-refresh-token', token_type: 'Bearer', expires_in: 1800 })); }
     const url = new URL(request.url, 'http://localhost'); const q = url.searchParams; const path = url.pathname.replace('/api.xro/2.0/', '');
     state.calls.push({ method: request.method, path, query: Object.fromEntries(q) });
     await new Promise((r) => setTimeout(r, 30));
-    const reply = (status, body) => { state.openNow--; response.writeHead(status, { 'Content-Type': 'application/json' }); response.end(JSON.stringify(body)); };
+    const reply = (status, body, headers = {}) => { state.openNow--; response.writeHead(status, { 'Content-Type': 'application/json', ...headers }); response.end(JSON.stringify(body)); };
     if (request.headers.authorization !== 'Bearer test-access-token') return reply(401, { Title: 'Unauthorized' });
     if (request.headers['xero-tenant-id'] !== 'test-tenant') return reply(403, { Title: 'Forbidden' });
     const feed = feeds[q.get('paymentsOnly') === 'true' ? 'cash' : 'accrual']; const month = (q.get('fromDate') || '').slice(0, 7);
     if (path === 'Reports/ProfitAndLoss') {
-      if (state.failReport) return reply(429, { Title: 'Too Many Requests' });
+      if (state.failReport) return reply(429, { Title: 'Too Many Requests' }, { 'Retry-After': '200' });
       if (q.get('trackingCategoryID') !== feed.categoryId) return reply(400, { Message: 'Wrong tracking category' });
       return reply(200, feed.profitAndLoss[feed.periods.findIndex((p) => p.key === month)]);
     }

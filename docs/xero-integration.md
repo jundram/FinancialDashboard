@@ -94,5 +94,5 @@ One basis for one tracking category uses about 258 calls a day if it is requeste
 |---|---|---|
 | 401 | Token expired or revoked | n8n refreshes it once. If that fails, reconnect the credential |
 | 403 | Wrong tenant ID or missing scope | Warning with the message. Correct **Settings** or the scopes |
-| 429 | Rate limit | Up to three tries, five seconds apart, then the previous figures. The workflow does not read Xero's `Retry-After` header |
-| 5xx | Xero is unavailable | Same as 429 |
+| 429 | Rate limit | The remaining calls are skipped and the previous figures shown. Xero is not called again until its `Retry-After` has passed, or for 60 seconds if it sends none. The monthly reports run in batches, so calls already planned in that step are still sent |
+| 5xx | Xero is unavailable | Previous figures or a warning, and another extract on the next visit |

@@ -1,13 +1,13 @@
 # Security and privacy
 
-## How this repository was sanitised
+## What this repository contains
 
-The project was rebuilt as a generic equivalent. Nothing was exported from a production system into this repository.
+Source code, documentation and synthetic data only.
 
 - The organisation, customers, suppliers, accounts and amounts are invented by [`load-synthetic-data.js`](../src/nodes/load-synthetic-data.js).
 - Workflows contain no credential IDs, pinned data, saved state or execution history.
 - Addresses use `example.com`, and Xero values are placeholders.
-- Grouping relies on Xero's standard account types. No organisation's own rules are included.
+- Accounts are grouped by Xero's standard account types.
 - [Tests T17 and T18](../tests/test-cases.md) check the workflow files for credentials, tokens, real addresses and other data sources.
 
 ## Controls
@@ -15,7 +15,7 @@ The project was rebuilt as a generic equivalent. Nothing was exported from a pro
 | Risk | Control |
 |---|---|
 | Stolen password | None exist. Codes are emailed, last 10 minutes and work once |
-| Guessing a code | Five attempts per code, three codes in 15 minutes |
+| Guessing a code | Five attempts per code, three codes and 15 attempts in 15 minutes. Each attempt is claimed in the database before it is answered, so guesses sent together cannot share one |
 | Finding out who has access | The same reply for every address |
 | A leaked sign-in table | Codes and tokens are stored as HMAC-SHA256 hashes. The secret is in a credential |
 | Stolen session | 256-bit random token, kept only in the page's memory, ends after 24 hours |
@@ -45,6 +45,7 @@ Off by default. When switched on, it sends Anthropic the 12-month totals, curren
 
 - Setting a user to inactive stops new codes but does not end a session that is already open. To remove access immediately, also delete their rows in `fpd_auth`. The same applies to changing a role.
 - There is no limit per IP address. Add one at your reverse proxy.
+- Code requests sent at the same moment can exceed three emails. The limit of 15 attempts still applies.
 - Anyone with access to a user's mailbox can sign in as that user.
 - All signed-in users see every figure. Access cannot be limited to one tracking option.
 

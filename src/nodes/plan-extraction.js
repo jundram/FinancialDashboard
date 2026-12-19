@@ -3,7 +3,7 @@
 const session = $('Check cache').first().json;
 const timeZone = $('Settings').first().json.timezone || 'UTC';
 const today = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-const active = ($input.first().json.TrackingCategories || []).filter((c) => c.Status === 'ACTIVE');
+const active = (($input.first().json.body || {}).TrackingCategories || []).filter((c) => c.Status === 'ACTIVE');
 const category = active.find((c) => c.TrackingCategoryID === session.categoryId) || active[0];
 const [year, month] = today.split('-').map(Number);
 const iso = (d) => d.toISOString().slice(0, 10);

@@ -11,7 +11,7 @@ npm run test:e2e
 npm run test:e2e -- --slow
 ```
 
-`--slow` adds E10 and E11 and takes about three minutes. The end-to-end run needs Node.js 22.13 or later. It creates its own temporary n8n and never touches an existing one.
+`--slow` adds E10, E14 and E15, which wait for real time limits, and takes about six minutes more. The end-to-end run needs Node.js 22.13 or later. It creates its own temporary n8n and never touches an existing one.
 
 ## Unit tests
 
@@ -37,6 +37,9 @@ They run the same source files that are built into the workflow.
 | T16 | 24 complete months, chosen category, cash basis | Pass |
 | T17 | Every connection and node reference exists | Pass |
 | T18 | No credential IDs, tokens or real addresses. Xero is the only source and is only read | Pass |
+| T19 | Figures that are not ready come with a waiting time, and a pause asked for by Xero is respected | Pass |
+| T20 | A 429 stops the extraction and its `Retry-After` is stored | Pass |
+| T21 | A temporary gap marks the extract partial, a permanent error does not | Pass |
 
 ## End-to-end checks
 
@@ -49,12 +52,16 @@ The published workflows are imported into an empty n8n. Local stand-ins replace 
 | E03 | The demo runs without credentials | Pass |
 | E04 | No data without signing in, and Xero is not called | Pass |
 | E05 | Only a registered address receives a code | Pass |
-| E06 | Wrong code refused, right code works once | Pass |
-| E07 | Full extraction: 43 calls, at most 3 at once, all read-only, profit agrees in 24 of 24 months | Pass |
+| E06 | Wrong code refused, right code works once, even when sent ten times together | Pass |
+| E07 | Full extraction: 43 calls, at most 3 at once, all read-only, profit agrees in 24 of 24 months, and an expired access token is renewed | Pass |
 | E08 | Stored extract reused, early refresh does not call Xero | Pass |
 | E09 | Commentary refused while switched off | Pass |
 | E10 | Xero answers 429: previous figures shown with a notice | Pass |
 | E11 | Sign-ins, extracts and a failed email appear in the audit table | Pass |
+| E12 | The other basis, asked for too soon, gets a waiting time instead of calling Xero | Pass |
+| E13 | Of 20 guesses sent together, at most five are judged | Pass |
+| E14 | After the waiting time, the other basis loads | Pass |
+| E15 | After a 429 the remaining calls are skipped, and Xero is left alone until `Retry-After` has passed | Pass |
 
 ## Checked by hand in Chrome
 
@@ -63,6 +70,7 @@ The published workflows are imported into an empty n8n. Local stand-ins replace 
 | M01 | Views, periods, basis and tracking options update the page, with no console errors | Pass |
 | M02 | With two tracking categories a switch appears | Pass |
 | M03 | Phone width (390 px): no sideways scrolling | Pass |
+| M05 | Choosing Cash too soon shows a countdown, then the cash figures. Choosing Accrual again cancels it | Pass |
 | M04 | CSV export matches the monthly table | Pass |
 
 ## Not tested
