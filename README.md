@@ -6,7 +6,7 @@
 
 ![Tour of the dashboard with synthetic data](screenshots/demo-tour.gif)
 
-**Try it:** download the repository and open [`demo/index.html`](demo/index.html) in a browser. Nothing to install.
+**[Try the live demo](https://jundram.github.io/FinancialDashboard/)**. Nothing to install. It runs in your browser on synthetic data and is not connected to Xero.
 
 > "Demo Finance Company" is fictional and every figure is synthetic. The repository contains no company data or credentials.
 
